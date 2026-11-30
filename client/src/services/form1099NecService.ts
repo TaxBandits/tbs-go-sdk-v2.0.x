@@ -95,7 +95,7 @@ export interface Form1099NecRecordsWrapper {
 
 export interface Form1099NecCreateResponse {
   SubmissionId?: string;
-  ScheduleFiling?: string;
+  ScheduleFiling?: { EfileDate?: string | null } | null;
   BusinessId?: string;
   PayerRef?: string;
   DBARef?: string;

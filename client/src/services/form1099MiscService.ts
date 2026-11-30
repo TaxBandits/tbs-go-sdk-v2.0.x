@@ -80,7 +80,7 @@ export interface Form1099MiscRecordsWrapper {
 
 export interface Form1099MiscCreateResponse {
   SubmissionId?: string;
-  ScheduleFiling?: string;
+  ScheduleFiling?: { EfileDate?: string | null } | null;
   BusinessId?: string;
   PayerRef?: string;
   DBARef?: string;

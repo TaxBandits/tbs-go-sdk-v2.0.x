@@ -42,6 +42,11 @@ type ListRecipientReq struct {
 	TINType      *string `json:"TINType,omitempty"`
 }
 
+// ListFederalReq filters a Form 1099 list request by federal filing status.
+type ListFederalReq struct {
+	Status []string `json:"Status,omitempty"`
+}
+
 // ListStateReq filters a Form 1099 list request by state code and state filing status.
 type ListStateReq struct {
 	StateCd []string `json:"StateCd,omitempty"`
@@ -107,11 +112,11 @@ type TransmitRequest struct {
 }
 
 // TransmitResponse is the response returned after transmitting Form 1099 and W-2 records.
-type TransmitResponse struct {
-	Form1099Records []TransmitRecord `json:"Form1099Records"`
-	FormW2Records   []TransmitRecord `json:"FormW2Records,omitempty"`
-	Errors          []ErrorV3        `json:"Errors"`
-}
+// type TransmitResponse struct {
+// 	Form1099Records []TransmitRecord `json:"Form1099Records"`
+// 	FormW2Records   []TransmitRecord `json:"FormW2Records,omitempty"`
+// 	Errors          []ErrorV3        `json:"Errors"`
+// }
 
 // TransmitRecord holds the transmission status and distribution details for a single filed record.
 type TransmitRecord struct {
@@ -128,9 +133,9 @@ type TransmitRecord struct {
 // TransmitStatus holds a status code, name, message, and timestamp for a federal filing status transition.
 type TransmitStatus struct {
 	Code       *string `json:"Code"`
-	Name       *string `json:"Name"`
+	Status       *string `json:"Status"`
 	Message    *string `json:"Message"`
-	Ts         string  `json:"Ts"`
+	StatusTs         string  `json:"StatusTs"`
 	WebhookRef *string `json:"WebhookRef"`
 }
 
@@ -138,17 +143,37 @@ type TransmitStatus struct {
 type TransmitStateStatus struct {
 	StateCd    *string `json:"StateCd"`
 	Code       *string `json:"Code"`
-	Name       *string `json:"Name"`
+	Status       *string `json:"Status"`
 	Message    *string `json:"Message"`
-	Ts         string  `json:"Ts"`
+	StatusTs         string  `json:"StatusTs"`
+	WebhookRef *string `json:"WebhookRef"`
+}
+
+// TransmitPostalStatus holds the postal distribution status for a transmitted record.
+type TransmitPostalStatus struct {
+	PostalType *PostalType `json:"PostalType"`
+	Code       *string     `json:"Code"`
+	Status     *string     `json:"Status"`
+	Message    *string     `json:"Message"`
+	StatusTs   string      `json:"StatusTs"`
+	WebhookRef *string     `json:"WebhookRef"`
+}
+
+// TransmitOnlineAccessStatus holds the online-access distribution status for a transmitted record.
+type TransmitOnlineAccessStatus struct {
+	Email      *string `json:"Email"`
+	Code       *string `json:"Code"`
+	Status     *string `json:"Status"`
+	Message    *string `json:"Message"`
+	StatusTs   string  `json:"StatusTs"`
 	WebhookRef *string `json:"WebhookRef"`
 }
 
 // TransmitDistribution holds the postal and online-access distribution status for a transmitted record.
 type TransmitDistribution struct {
-	DistributionType   *DistributionType `json:"DistributionType"`
-	PostalStatus       *TransmitStatus   `json:"PostalStatus"`
-	OnlineAccessStatus *TransmitStatus   `json:"OnlineAccessStatus"`
+	DistributionType   *DistributionType           `json:"DistributionType"`
+	PostalStatus       *TransmitPostalStatus       `json:"PostalStatus"`
+	OnlineAccessStatus *TransmitOnlineAccessStatus `json:"OnlineAccessStatus"`
 }
 
 // Delete1099UtilityResponse family
