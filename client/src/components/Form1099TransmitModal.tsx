@@ -76,7 +76,7 @@ function TransmitRecordCard({ record }: { record: TransmitRecord }) {
       <StatusRow
         label="Federal Status"
         code={record.FederalStatus?.Code}
-        name={record.FederalStatus?.Name}
+        name={record.FederalStatus?.Status}
         message={record.FederalStatus?.Message}
       />
 
@@ -85,7 +85,7 @@ function TransmitRecordCard({ record }: { record: TransmitRecord }) {
           key={`${s.StateCd}-${idx}`}
           label={`State Status${s.StateCd ? ` (${s.StateCd})` : ""}`}
           code={s.Code}
-          name={s.Name}
+          name={s.Status}
           message={s.Message}
         />
       ))}
@@ -95,13 +95,13 @@ function TransmitRecordCard({ record }: { record: TransmitRecord }) {
           <StatusRow
             label="Postal Status"
             code={record.Distribution.PostalStatus?.Code}
-            name={record.Distribution.PostalStatus?.Name}
+            name={record.Distribution.PostalStatus?.Status}
             message={record.Distribution.PostalStatus?.Message}
           />
           <StatusRow
             label="Online Access Status"
             code={record.Distribution.OnlineAccessStatus?.Code}
-            name={record.Distribution.OnlineAccessStatus?.Name}
+            name={record.Distribution.OnlineAccessStatus?.Status}
             message={record.Distribution.OnlineAccessStatus?.Message}
           />
         </>

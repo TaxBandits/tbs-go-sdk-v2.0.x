@@ -234,9 +234,9 @@ export type Delete1099UtilityResult =
 
 export interface TransmitStatus {
   Code?: string;
-  Name?: string;
+  Status?: string;
   Message?: string | null;
-  Ts?: string;
+  StatusTs?: string;
   WebhookRef?: string | null;
 }
 
@@ -244,10 +244,18 @@ export interface TransmitStateStatus extends TransmitStatus {
   StateCd?: string;
 }
 
+export interface TransmitPostalStatus extends TransmitStatus {
+  PostalType?: string | null;
+}
+
+export interface TransmitOnlineAccessStatus extends TransmitStatus {
+  Email?: string | null;
+}
+
 export interface TransmitDistribution {
   DistributionType?: string | null;
-  PostalStatus?: TransmitStatus;
-  OnlineAccessStatus?: TransmitStatus;
+  PostalStatus?: TransmitPostalStatus;
+  OnlineAccessStatus?: TransmitOnlineAccessStatus;
 }
 
 export interface TransmitRecord {

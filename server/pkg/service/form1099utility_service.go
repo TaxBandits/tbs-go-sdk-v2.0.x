@@ -46,7 +46,12 @@ func NewForm1099UtilityService(authService AuthService, client *http.Client, cfg
 }
 
 func (s *form1099UtilityService) List(ctx context.Context, request dtos.List1099UtilityRequest) (*dtos.ProxyResult, error) {
-	return s.proxy(ctx, http.MethodPost, utils.Form1099UtilityListEndpoint, nil, utils.MapJSON(request))
+	payload := utils.MapJSON(request)
+	delete(payload, "FederalStatus")
+	if len(request.FederalStatus) > 0 {
+		payload["Federal"] = dtos.ListFederalReq{Status: request.FederalStatus}
+	}
+	return s.proxy(ctx, http.MethodPost, utils.Form1099UtilityListEndpoint, nil, payload)
 }
 
 func (s *form1099UtilityService) Status(ctx context.Context, query dtos.Form1099UtilityStatusQuery) (*dtos.ProxyResult, error) {

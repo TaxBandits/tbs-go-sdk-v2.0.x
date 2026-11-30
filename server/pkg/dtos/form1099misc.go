@@ -55,7 +55,7 @@ type MiscStateDetails struct {
 // Form1099MiscCreateResponse is the response returned after creating or updating Form 1099-MISC records.
 type Form1099MiscCreateResponse struct {
 	SubmissionId    *string                     `json:"SubmissionId"`
-	ScheduleFiling  *string                     `json:"ScheduleFiling"`
+	ScheduleFiling  *ScheduleFiling                     `json:"ScheduleFiling"`
 	BusinessId      *string                     `json:"BusinessId"`
 	PayerRef        *string                     `json:"PayerRef"`
 	DBARef          *string                     `json:"DBARef"`
@@ -109,6 +109,7 @@ type MiscReturnGetDetails struct {
 	ReturnManifest *ReturnManifest     `json:"ReturnManifest"`
 	Recipient      *Recipient          `json:"Recipient"`
 	MISCFormData   *MiscFormGetDetails `json:"MISCFormData"`
+	StateReconData *StateRecon         `json:"StateReconData"`
 }
 
 // MiscFormGetDetails holds the Form 1099-MISC income, withholding, and state amounts as returned by the get endpoint.

@@ -14,6 +14,7 @@ type NecReturnData struct {
 	RecordId       *string         `json:"RecordId"`
 	Recipient      *Recipient      `json:"Recipient"`
 	NECFormData    *NecFormData    `json:"NECFormData"`
+	StateReconData *StateRecon         `json:"StateReconData"`
 }
 
 // NecFormData holds the Form 1099-NEC compensation, withholding, and state amounts for a single return.
@@ -44,7 +45,7 @@ type NecStateDetails struct {
 // Form1099NecCreateResponse is the response returned after creating or updating Form 1099-NEC records.
 type Form1099NecCreateResponse struct {
 	SubmissionId    *string                    `json:"SubmissionId"`
-	ScheduleFiling  *string                    `json:"ScheduleFiling"`
+	ScheduleFiling  *ScheduleFiling                    `json:"ScheduleFiling"`
 	BusinessId      *string                    `json:"BusinessId"`
 	PayerRef        *string                    `json:"PayerRef"`
 	DBARef          *string                    `json:"DBARef"`
