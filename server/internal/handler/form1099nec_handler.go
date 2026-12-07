@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"github.com/gin-gonic/gin"
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/dtos"
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/service"
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/utils"
+	"github.com/gin-gonic/gin"
 )
 
 // Form1099NecHandler handles create, get, update, and validation routes

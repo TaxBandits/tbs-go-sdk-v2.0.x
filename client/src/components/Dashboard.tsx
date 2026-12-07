@@ -5,6 +5,7 @@ import {
   LogOut,
   BookUser,
   FileText,
+  KeyRound,
 } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import logoImage from '../assets/favicon.png';
@@ -55,6 +56,12 @@ export default function Dashboard({ onLogout, username }: DashboardProps) {
             icon={<FileText size={24} />}
             label="Form 1099 Series"
             active={location.pathname === '/form-1099-series'}
+          />
+          <NavIcon
+            to="/tin-tokenization"
+            icon={<KeyRound size={24} />}
+            label="TIN Tokenization"
+            active={location.pathname === '/tin-tokenization'}
           />
         </nav>
 

@@ -21,7 +21,7 @@ func (a testAuth) GetJWT(context.Context, string, []string, bool) (string, error
 
 func TestPublicPackagesAreUsableOutsideTheSDK(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/business/get" || r.Header.Get("Authorization") != "token" {
+		if r.URL.Path != "/business/get" || r.Header.Get("Authorization") != "Bearer token" {
 			t.Fatalf("unexpected request: %s %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
 		_, _ = w.Write([]byte(`{"ok":true}`))

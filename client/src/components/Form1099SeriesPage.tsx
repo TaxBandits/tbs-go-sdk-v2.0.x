@@ -26,18 +26,23 @@ import Form1099TransmitModal from "./Form1099TransmitModal";
 import Form1099NecViewModal from "./Form1099NecViewModal";
 import Form1099SuccessModal from "./Form1099SuccessModal";
 import Form1099StatusLogModal from "./Form1099StatusLogModal";
+import Form1099AttachmentModal from "./Form1099AttachmentModal";
 import {
   form1099UtilityService,
+  POSTAL_STATUSES,
   type Form1099UtilityListRecords,
+  type PostalStatus,
 } from "../services/form1099UtilityService";
 import { form1099NecService } from "../services/form1099NecService";
 import { payerService } from "../services/payerService";
 import { recipientService } from "../services/recipientService";
 import { BusinessListEntry, RecipientListEntry } from "../types";
+import { displayName } from "../utils/displayName";
+
 
 const FORM_TYPES: Array<{ value: string; label: string }> = [
   { value: "FORM1099NEC", label: "Form1099NEC" },
-  { value: "FORM1099MISC", label: "FORM1099MISC" },
+  { value: "FORM1099MISC", label: "Form1099MISC" },
 ];
 
 const EMPTY_NEC_FORM_DATA: Form1099NecBoxData = {
@@ -273,9 +278,6 @@ function buildNecRequestBody(
         ReturnManifest: {
           IsFederal: manifest.IsFederalFiling,
           IsState: manifest.IsStateFiling && hasState,
-          IsPostal:
-            manifest.IsDistributionRequired &&
-            manifest.DistributionType !== "ONLINE_ACCESS",
           IsDistribution: manifest.IsDistributionRequired,
           IsForced: manifest.IsForcedTransmission,
           DistributionDetails: manifest.IsDistributionRequired
@@ -347,9 +349,6 @@ function buildMiscRequestBody(
         ReturnManifest: {
           IsFederal: manifest.IsFederalFiling,
           IsState: manifest.IsStateFiling && hasState,
-          IsPostal:
-            manifest.IsDistributionRequired &&
-            manifest.DistributionType !== "ONLINE_ACCESS",
           IsDistribution: manifest.IsDistributionRequired,
           IsForced: manifest.IsForcedTransmission,
           DistributionDetails: manifest.IsDistributionRequired
@@ -522,7 +521,7 @@ export default function Form1099SeriesPage() {
   const [federalStatus, setFederalStatus] = useState("");
   const [stateStatus, setStateStatus] = useState("");
   const [onlineAccessStatus, setOnlineAccessStatus] = useState("");
-  const [postalMailingStatus, setPostalMailingStatus] = useState("");
+  const [postalMailingStatus, setPostalMailingStatus] = useState<PostalStatus | "">("");
   const [showFilters, setShowFilters] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -545,6 +544,8 @@ export default function Form1099SeriesPage() {
   const [viewRecord, setViewRecord] =
     useState<Form1099UtilityListRecords | null>(null);
   const [statusLogRecord, setStatusLogRecord] =
+    useState<Form1099UtilityListRecords | null>(null);
+  const [attachmentRecord, setAttachmentRecord] =
     useState<Form1099UtilityListRecords | null>(null);
   const [createErrors, setCreateErrors] = useState<Form1099ErrorItem[] | null>(
     null,
@@ -594,7 +595,7 @@ export default function Form1099SeriesPage() {
 
     const requestBody = {
       TaxYear: taxYear || "2026",
-      FormTypes: formType ? [formType] : ["FORM1099NEC"],
+      FormTypes: formType ? [formType] : null,
       Business: effectiveBusinessId
         ? { BusinessId: effectiveBusinessId }
         : null,
@@ -874,7 +875,12 @@ export default function Form1099SeriesPage() {
                       required
                       options={businesses.map((b) => ({
                         value: b.BusinessId,
-                        label: b.BusinessNm || b.PayerRef,
+                        label: displayName(
+                          b.BusinessNm,
+                          b.IndividualNm,
+                          b.PayerRef,
+                          b.BusinessId,
+                        ),
                       }))}
                     />
                     <FilterSelect
@@ -883,7 +889,12 @@ export default function Form1099SeriesPage() {
                       onChange={setRecipientId}
                       options={recipients.map((r) => ({
                         value: r.RecipientId,
-                        label: r.BusinessNm || r.PayeeRef,
+                        label: displayName(
+                          r.BusinessNm,
+                          r.IndividualNm,
+                          r.PayeeRef,
+                          r.RecipientId,
+                        ),
                       }))}
                     />
                     <FilterSelect
@@ -919,19 +930,8 @@ export default function Form1099SeriesPage() {
                     <FilterSelect
                       label="Postal Mailing"
                       value={postalMailingStatus}
-                      onChange={setPostalMailingStatus}
-                      options={[
-                        "CREATED",
-                        "ORDER_RECEIVED",
-                        "POSTAL_INITIATED",
-                        "HANDEDOVER_TO_USPS",
-                        "MAILED",
-                        "IN_TRANSIT",
-                        "OUT_FOR_DELIVERY",
-                        "ASSUMED_DELIVERED",
-                        "RE_ROUTED",
-                        "INTERNATIONAL_EXIT",
-                      ].map((s) => ({ value: s, label: s.replace(/_/g, " ") }))}
+                      onChange={(v) => setPostalMailingStatus(v as PostalStatus | "")}
+                      options={POSTAL_STATUSES.map((s) => ({ value: s, label: s.replace(/_/g, " ") }))}
                     />
                   </div>
 
@@ -1222,9 +1222,7 @@ export default function Form1099SeriesPage() {
                         }}
                         onDraft={(rec) => setDraftPdfRecord(rec)}
                         onUrls={(rec) => setPdfUrlsRecord(rec)}
-                        onAttach={(rec) =>
-                          console.log("Attach for record", rec.RecordId)
-                        }
+                        onAttach={(rec) => setAttachmentRecord(rec)}
                         onStatus={(rec) => setStatusRecord(rec)}
                         onStatusLog={(rec) => setStatusLogRecord(rec)}
                       />
@@ -1508,6 +1506,10 @@ export default function Form1099SeriesPage() {
       <Form1099StatusLogModal
         record={statusLogRecord}
         onClose={() => setStatusLogRecord(null)}
+      />
+      <Form1099AttachmentModal
+        record={attachmentRecord}
+        onClose={() => setAttachmentRecord(null)}
       />
 
       {isLoadingEdit && (

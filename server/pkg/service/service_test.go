@@ -13,20 +13,22 @@ import (
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/dtos"
 )
 
-// stubAuth stands in for the OAuth exchange. It records how many tokens were minted and whether the
-// caller asked for the unauthorised (escalated) variant, which is what the 401 retry does.
+// stubAuth stands in for the OAuth exchange. It records how many tokens were minted, which scopes
+// were asked for, and how many were forced refreshes, which is what the 401 retry asks for.
 type stubAuth struct {
-	calls  int
-	escala int
-	token  string
-	err    error
+	calls     int
+	refreshes int
+	scopes    []string
+	token     string
+	err       error
 }
 
-func (s *stubAuth) GetJWT(_ context.Context, _ string, _ []string, isUnauthorised bool) (string, error) {
+func (s *stubAuth) GetJWT(_ context.Context, scope string, _ []string, forceRefresh bool) (string, error) {
 	s.calls++
-	if isUnauthorised {
-		s.escala++
-		return s.token + "-escalated", s.err
+	s.scopes = append(s.scopes, scope)
+	if forceRefresh {
+		s.refreshes++
+		return s.token + "-refreshed", s.err
 	}
 	return s.token, s.err
 }
@@ -449,8 +451,8 @@ func TestServicesPutTheRightRequestOnTheWire(t *testing.T) {
 					t.Errorf("query %q = %q, want %q", k, v, want)
 				}
 			}
-			if got.auth != "tok" {
-				t.Errorf("Authorization = %q, want the minted token verbatim (no Bearer prefix)", got.auth)
+			if got.auth != "Bearer tok" {
+				t.Errorf("Authorization = %q, want the minted token as a Bearer credential", got.auth)
 			}
 		})
 	}
@@ -531,14 +533,106 @@ func TestUnauthorizedIsRetriedOnceWithAFreshToken(t *testing.T) {
 	if attempts != 2 {
 		t.Fatalf("attempts = %d, want exactly 2 (one retry)", attempts)
 	}
-	if auth.escala != 1 {
-		t.Errorf("escalated token requests = %d, want 1", auth.escala)
+	if auth.refreshes != 1 {
+		t.Errorf("forced token refreshes = %d, want 1", auth.refreshes)
+	}
+	if auth.scopes[0] != auth.scopes[1] {
+		t.Errorf("refresh asked for scope %q after %q; the retry must keep the original scope", auth.scopes[1], auth.scopes[0])
 	}
 	if seen[0] == seen[1] {
 		t.Errorf("the retry reused the rejected token %q — it must mint a fresh one", seen[0])
 	}
 	if result.StatusCode != http.StatusOK {
 		t.Errorf("StatusCode = %d, want 200", result.StatusCode)
+	}
+}
+
+// TestTransmitAsksForATransmitCapableToken — the API accepts only Transmit or FullAccess tokens on
+// the Transmit endpoint, so Transmit asks for ScopeTransmit, including on the 401 retry, while every
+// other call asks for the default token.
+func TestTransmitAsksForATransmitCapableToken(t *testing.T) {
+	var attempts int
+	srv, _ := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		if attempts == 1 {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		ok(w, r)
+	})
+
+	auth := &stubAuth{token: "tok"}
+	svc := NewForm1099UtilityService(auth, srv.Client(), config.APIConfig{URL: srv.URL})
+
+	if _, err := svc.Transmit(context.Background(), dtos.TransmitRequest{}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(auth.scopes) != 2 || auth.scopes[0] != ScopeTransmit || auth.scopes[1] != ScopeTransmit {
+		t.Errorf("scopes requested = %q, want [Transmit Transmit]", auth.scopes)
+	}
+
+	auth.scopes = nil
+	if _, err := svc.Status(context.Background(), dtos.Form1099UtilityStatusQuery{SubmissionId: "S-1"}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(auth.scopes) != 1 || auth.scopes[0] != "" {
+		t.Errorf("Status scopes requested = %q, want the default token", auth.scopes)
+	}
+}
+
+// TestStateReconDataIsSentAtTheTopLevel — the API reads StateReconData only at the top level of
+// the request; a copy inside a record is ignored.
+func TestStateReconDataIsSentAtTheTopLevel(t *testing.T) {
+	count := 1
+	recon := dtos.StateRecon{WV: &dtos.WVStateRecon{IT103: &dtos.WVFormIT103{NumberOf1099W2: &count}}}
+	seq := "1"
+
+	tests := map[string]func(context.Context, *httptest.Server) (*dtos.ProxyResult, error){
+		"NEC create": func(ctx context.Context, s *httptest.Server) (*dtos.ProxyResult, error) {
+			return NewForm1099NecService(&stubAuth{token: "tok"}, s.Client(), config.APIConfig{URL: s.URL}).
+				Create(ctx, dtos.Form1099NecCreateRequest{StateReconData: &recon, ReturnData: []dtos.NecReturnData{{SequenceId: &seq}}})
+		},
+		"NEC update": func(ctx context.Context, s *httptest.Server) (*dtos.ProxyResult, error) {
+			return NewForm1099NecService(&stubAuth{token: "tok"}, s.Client(), config.APIConfig{URL: s.URL}).
+				Update(ctx, dtos.Form1099NecCreateRequest{StateReconData: &recon, ReturnData: []dtos.NecReturnData{{SequenceId: &seq}}})
+		},
+		"NEC validateform": func(ctx context.Context, s *httptest.Server) (*dtos.ProxyResult, error) {
+			return NewForm1099NecService(&stubAuth{token: "tok"}, s.Client(), config.APIConfig{URL: s.URL}).
+				ValidateForm(ctx, dtos.Form1099NecCreateRequest{StateReconData: &recon, ReturnData: []dtos.NecReturnData{{SequenceId: &seq}}})
+		},
+		"MISC create": func(ctx context.Context, s *httptest.Server) (*dtos.ProxyResult, error) {
+			return NewForm1099MiscService(&stubAuth{token: "tok"}, s.Client(), config.APIConfig{URL: s.URL}).
+				Create(ctx, dtos.Form1099MiscCreateRequest{StateReconData: &recon, ReturnData: []dtos.MiscReturnData{{SequenceId: &seq}}})
+		},
+		"MISC validateform": func(ctx context.Context, s *httptest.Server) (*dtos.ProxyResult, error) {
+			return NewForm1099MiscService(&stubAuth{token: "tok"}, s.Client(), config.APIConfig{URL: s.URL}).
+				ValidateForm(ctx, dtos.Form1099MiscCreateRequest{StateReconData: &recon, ReturnData: []dtos.MiscReturnData{{SequenceId: &seq}}})
+		},
+	}
+
+	for name, call := range tests {
+		t.Run(name, func(t *testing.T) {
+			srv, got := newServer(t, ok)
+			if _, err := call(context.Background(), srv); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			var sent struct {
+				ReturnData     []map[string]json.RawMessage `json:"ReturnData"`
+				StateReconData json.RawMessage              `json:"StateReconData"`
+			}
+			if err := json.Unmarshal([]byte(got.body), &sent); err != nil {
+				t.Fatalf("body was not JSON: %q (%v)", got.body, err)
+			}
+			if string(sent.StateReconData) != `{"WV":{"IT103":{"NumberOf1099W2":1}}}` {
+				t.Errorf("top-level StateReconData = %s, want the WV block", sent.StateReconData)
+			}
+			for i, rd := range sent.ReturnData {
+				if _, present := rd["StateReconData"]; present {
+					t.Errorf("ReturnData[%d] carries StateReconData; the API reads it only at the top level", i)
+				}
+			}
+		})
 	}
 }
 

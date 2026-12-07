@@ -5,6 +5,9 @@ type Form1099NecCreateRequest struct {
 	SubmissionManifest *SubmissionManifest `json:"SubmissionManifest"`
 	ReturnHeader       *ReturnHeader       `json:"ReturnHeader"`
 	ReturnData         []NecReturnData     `json:"ReturnData"`
+	// StateReconData carries the submission's state reconciliation details. The API reads it only
+	// here, at the top level of the request.
+	StateReconData *StateRecon `json:"StateReconData,omitempty"`
 }
 
 // NecReturnData holds a single Form 1099-NEC return, linking its recipient and form data to the submission.
@@ -14,7 +17,6 @@ type NecReturnData struct {
 	RecordId       *string         `json:"RecordId"`
 	Recipient      *Recipient      `json:"Recipient"`
 	NECFormData    *NecFormData    `json:"NECFormData"`
-	StateReconData *StateRecon         `json:"StateReconData"`
 }
 
 // NecFormData holds the Form 1099-NEC compensation, withholding, and state amounts for a single return.
@@ -45,7 +47,7 @@ type NecStateDetails struct {
 // Form1099NecCreateResponse is the response returned after creating or updating Form 1099-NEC records.
 type Form1099NecCreateResponse struct {
 	SubmissionId    *string                    `json:"SubmissionId"`
-	ScheduleFiling  *ScheduleFiling                    `json:"ScheduleFiling"`
+	ScheduleFiling  *ScheduleFiling            `json:"ScheduleFiling"`
 	BusinessId      *string                    `json:"BusinessId"`
 	PayerRef        *string                    `json:"PayerRef"`
 	DBARef          *string                    `json:"DBARef"`
@@ -89,7 +91,7 @@ type Form1099NecRecord struct {
 	SubmissionManifest *SubmissionManifest   `json:"SubmissionManifest"`
 	ReturnHeader       *ReturnHeader         `json:"ReturnHeader"`
 	ReturnData         []NecReturnGetDetails `json:"ReturnData"`
-	StateReconData     any                   `json:"StateReconData"`
+	StateReconData     *StateRecon           `json:"StateReconData"`
 }
 
 // NecReturnGetDetails holds a single Form 1099-NEC return as returned by the get endpoint.

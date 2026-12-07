@@ -6,6 +6,7 @@ import OverviewPage from './components/OverviewPage';
 import AddressBookPage from './components/AddressBookPage';
 import OAuthPage from './components/OAuthPage';
 import Form1099SeriesPage from './components/Form1099SeriesPage';
+import TinTokenizationPage from './components/TinTokenizationPage';
 
 export default function App() {
   const [user, setUser] = useState<{ username: string } | null>(null);
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="address-book" element={<AddressBookPage />} />
             <Route path="oauth" element={<OAuthPage />} />
             <Route path="form-1099-series" element={<Form1099SeriesPage />} />
+            <Route path="tin-tokenization" element={<TinTokenizationPage />} />
           </Route>
 
           {/* Fallback */}

@@ -41,9 +41,19 @@ func DefaultClient() *http.Client {
 	return &http.Client{Timeout: DefaultTimeout}
 }
 
-// CallWithRetry sends an authenticated JSON request, refreshing the token and
-// retrying once if the upstream API returns 401. It decodes JSON responses and
-// classifies critical upstream errors consistently for all SDK services.
+// BearerToken formats token as an RFC 6750 bearer credential ("Bearer <token>"). A value that
+// already carries the scheme is returned unchanged.
+func BearerToken(token string) string {
+	const scheme = "Bearer "
+	if len(token) >= len(scheme) && strings.EqualFold(token[:len(scheme)], scheme) {
+		return token
+	}
+	return scheme + token
+}
+
+// CallWithRetry sends an authenticated JSON request with an "Authorization: Bearer <token>"
+// header, refreshing the token and retrying once if the upstream API returns 401. It decodes
+// JSON responses and classifies critical upstream errors consistently for all SDK services.
 func CallWithRetry(
 	ctx context.Context,
 	client *http.Client,
@@ -82,7 +92,7 @@ func CallWithRetry(
 			return nil, err
 		}
 
-		request.Header.Set("Authorization", authToken)
+		request.Header.Set("Authorization", BearerToken(authToken))
 		request.Header.Set("Content-Type", "application/json")
 
 		return client.Do(request)

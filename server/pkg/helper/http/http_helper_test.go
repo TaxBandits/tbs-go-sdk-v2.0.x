@@ -20,7 +20,7 @@ func TestCallWithRetryRetriesUnauthorizedRequest(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		if calls == 2 && r.Header.Get("Authorization") != "refreshed" {
+		if calls == 2 && r.Header.Get("Authorization") != "Bearer refreshed" {
 			t.Fatalf("retry token = %q", r.Header.Get("Authorization"))
 		}
 		_, _ = w.Write([]byte(`{"ok":true}`))
@@ -132,6 +132,30 @@ func TestCallWithRetrySendsJSONBodyAndContentType(t *testing.T) {
 	}
 	if gotContentType != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", gotContentType)
+	}
+}
+
+func TestCallWithRetrySendsBearerAuthorization(t *testing.T) {
+	var got string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	for token, want := range map[string]string{
+		"abc":        "Bearer abc",
+		"Bearer abc": "Bearer abc",
+		"bearer abc": "bearer abc",
+	} {
+		if _, err := CallWithRetry(context.Background(), server.Client(), func(context.Context) (string, error) {
+			return "", nil
+		}, server.URL, http.MethodGet, "/", token, nil, nil); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got != want {
+			t.Errorf("token %q: Authorization = %q, want %q", token, got, want)
+		}
 	}
 }
 

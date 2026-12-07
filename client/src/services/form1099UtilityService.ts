@@ -21,9 +21,24 @@ export interface ListStateReq {
   Status?: string[];
 }
 
+export const POSTAL_STATUSES = [
+  "CREATED",
+  "ORDER_RECEIVED",
+  "POSTAL_INITIATED",
+  "HANDED_OVER_TO_USPS",
+  "MAILED",
+  "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
+  "ASSUMED_DELIVERED",
+  "RE_ROUTED",
+  "INTERNATIONAL_EXIT",
+] as const;
+
+export type PostalStatus = (typeof POSTAL_STATUSES)[number];
+
 export interface ListDistributionReq {
   OAStatus?: string[];
-  PostalStatus?: string[];
+  PostalStatus?: PostalStatus[];
 }
 
 export interface ListEmployeeReq {
@@ -190,16 +205,12 @@ export interface StatusApiResponse {
   Response: StatusResponse;
 }
 
-// The local SDKs do not all use the same response envelope.  The .NET API
-// wraps the TaxBandits payload in `Response`, while the Go handler can return
-// the status payload directly.
 export type StatusResult = StatusApiResponse | StatusResponse;
 
 export interface RequestDraftPdfUrlResponse {
   RecordId?: string;
   RecipientId?: string;
   PayeeRef?: string;
-  DraftPdfUrl?: string;
   DraftPdfPath?: string;
   Error?: ErrorV3;
 }
@@ -278,9 +289,7 @@ export interface TransmitResponse {
 export type TransmitResult = TransmitResponse | { Response: TransmitResponse };
 
 export interface PdfFiles {
-  Unmasked?: string;
   UnmaskedPath?: string;
-  Masked?: string;
   MaskedPath?: string;
 }
 

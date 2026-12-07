@@ -85,8 +85,10 @@ func (s *form1099UtilityService) Delete(ctx context.Context, query dtos.Delete10
 	return s.proxy(ctx, http.MethodDelete, utils.Form1099UtilityDeleteEndpoint, params, nil)
 }
 
+// Transmit requests a token that permits Transmit: the API refuses Write and Read_Write tokens
+// for this endpoint, and accepts only the Transmit and FullAccess scopes.
 func (s *form1099UtilityService) Transmit(ctx context.Context, request dtos.TransmitRequest) (*dtos.ProxyResult, error) {
-	return s.proxy(ctx, http.MethodPost, utils.Form1099UtilityTransmitEndpoint, nil, utils.MapJSON(request))
+	return s.proxyWithScope(ctx, ScopeTransmit, http.MethodPost, utils.Form1099UtilityTransmitEndpoint, nil, utils.MapJSON(request))
 }
 
 func (s *form1099UtilityService) StatusLog(ctx context.Context, query dtos.StatusLogQuery) (*dtos.ProxyResult, error) {
@@ -97,12 +99,17 @@ func (s *form1099UtilityService) StatusLog(ctx context.Context, query dtos.Statu
 }
 
 func (s *form1099UtilityService) proxy(ctx context.Context, method, endpoint string, params url.Values, payload any) (*dtos.ProxyResult, error) {
-	token, err := s.authService.GetJWT(ctx, "", nil, false)
+	return s.proxyWithScope(ctx, "", method, endpoint, params, payload)
+}
+
+// proxyWithScope calls the API with a token for scope; an empty scope uses the default token.
+func (s *form1099UtilityService) proxyWithScope(ctx context.Context, scope, method, endpoint string, params url.Values, payload any) (*dtos.ProxyResult, error) {
+	token, err := s.authService.GetJWT(ctx, scope, nil, false)
 	if err != nil {
 		return nil, err
 	}
 
-	response, err := s.callAPI(ctx, method, endpoint, token, params, payload)
+	response, err := s.callAPI(ctx, scope, method, endpoint, token, params, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -110,12 +117,12 @@ func (s *form1099UtilityService) proxy(ctx context.Context, method, endpoint str
 	return &dtos.ProxyResult{StatusCode: response.StatusCode, Payload: response.Data}, nil
 }
 
-func (s *form1099UtilityService) callAPI(ctx context.Context, method, endpoint,
+func (s *form1099UtilityService) callAPI(ctx context.Context, scope, method, endpoint,
 	token string,
 	query url.Values,
 	payload any,
 ) (*dtos.UpstreamResponse, error) {
 	return httphelper.CallWithRetry(ctx, s.client, func(ctx context.Context) (string, error) {
-		return s.authService.GetJWT(ctx, "", nil, true)
+		return s.authService.GetJWT(ctx, scope, nil, true)
 	}, s.baseURL, method, endpoint, token, query, payload)
 }

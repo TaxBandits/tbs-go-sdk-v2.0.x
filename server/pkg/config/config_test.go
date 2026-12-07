@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestLoadReadsEnvironmentVariables(t *testing.T) {
 	t.Setenv("SERVER_PORT", "9090")
@@ -32,6 +36,51 @@ func TestLoadReadsEnvironmentVariables(t *testing.T) {
 	}
 	if cfg.S3.Region != "us-east-1" {
 		t.Errorf("S3.Region = %q, want the fixed region us-east-1", cfg.S3.Region)
+	}
+}
+
+func TestLoadSecureDefaults(t *testing.T) {
+	for _, key := range []string{"SERVER_HOST", "CORS_ALLOWED_ORIGINS", "AUTH_TOKEN_ENDPOINT_ENABLED", "OAUTH_DEFAULT_SCOPE", "OAUTH_DEFAULT_CATEGORIES"} {
+		t.Setenv(key, "") // restores the original value after the test
+		_ = os.Unsetenv(key)
+	}
+
+	cfg := Load()
+
+	if cfg.Server.Host != "127.0.0.1" {
+		t.Errorf("Server.Host = %q, want loopback", cfg.Server.Host)
+	}
+	if got := strings.Join(cfg.Server.CORSAllowedOrigins, ","); got != "http://localhost:3000,http://127.0.0.1:3000" {
+		t.Errorf("Server.CORSAllowedOrigins = %q, want the local client origins", got)
+	}
+	if !cfg.Server.TokenEndpointEnabled {
+		t.Error("Server.TokenEndpointEnabled = false, want true so the demo OAuth page keeps working")
+	}
+	if cfg.OAuth.DefaultScope != "FullAccess" || strings.Join(cfg.OAuth.DefaultForms, ",") != "All" {
+		t.Errorf("OAuth defaults = %q/%v, want FullAccess/[All]", cfg.OAuth.DefaultScope, cfg.OAuth.DefaultForms)
+	}
+}
+
+func TestLoadReadsSecuritySettings(t *testing.T) {
+	t.Setenv("SERVER_HOST", "0.0.0.0")
+	t.Setenv("CORS_ALLOWED_ORIGINS", " https://app.example.com , ,https://admin.example.com")
+	t.Setenv("AUTH_TOKEN_ENDPOINT_ENABLED", "false")
+	t.Setenv("OAUTH_DEFAULT_SCOPE", "Read_Write")
+	t.Setenv("OAUTH_DEFAULT_CATEGORIES", "AddressBook,W21099")
+
+	cfg := Load()
+
+	if cfg.Server.Host != "0.0.0.0" {
+		t.Errorf("Server.Host = %q, want 0.0.0.0", cfg.Server.Host)
+	}
+	if got := strings.Join(cfg.Server.CORSAllowedOrigins, ","); got != "https://app.example.com,https://admin.example.com" {
+		t.Errorf("Server.CORSAllowedOrigins = %q, want the trimmed, non-blank entries", got)
+	}
+	if cfg.Server.TokenEndpointEnabled {
+		t.Error("Server.TokenEndpointEnabled = true, want false")
+	}
+	if cfg.OAuth.DefaultScope != "Read_Write" || strings.Join(cfg.OAuth.DefaultForms, ",") != "AddressBook,W21099" {
+		t.Errorf("OAuth defaults = %q/%v, want Read_Write/[AddressBook W21099]", cfg.OAuth.DefaultScope, cfg.OAuth.DefaultForms)
 	}
 }
 

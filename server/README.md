@@ -3,7 +3,7 @@
 The **TaxBandits Server** is a Go + [Gin](https://github.com/gin-gonic/gin) middleware layer that sits between your client application and the TaxBandits API. It handles:
 
 - 🔐 **OAuth 2.0 Authentication** — Automatic JWS signing, JWT fetching, token caching (50 min TTL), and 401 auto-refresh
-- 🚦 **API Routing** — RESTful endpoints for Business, Recipient, 1099-NEC, 1099-MISC, and cross-form utilities
+- 🚦 **API Routing** — RESTful endpoints for Business, Recipient, 1099-NEC, 1099-MISC, cross-form utilities, attachments and TIN tokenization
 - 🔁 **Request/Response Mapping** — Structured data transformation between client and TaxBandits schemas
 - 📁 **AWS S3 SSE-C Proxy** — Direct draft PDF download from S3 using server-side encryption with customer-provided keys
 - ⚠️ **Error Handling** — Standardized HTTP status handling (200, 3xx, 400, 404, 405, 5xx)
@@ -117,13 +117,19 @@ A `401` is retried once with a freshly minted token before either applies.
 ### 1. Fetch dependencies
 
 ```bash
-cd server
+cd backend/go
 go mod download
 ```
 
 ### 2. Configure environment
 
-Create a `server/.env` file (no template is checked into the repo) with your TaxBandits and AWS values — see [Environment Variables](#environment-variables) below. It's loaded automatically at startup via [godotenv](https://github.com/joho/godotenv) and is already gitignored.
+Copy the template and fill in your TaxBandits, TIN tokenization and AWS values:
+
+```bash
+cp .env.example .env
+```
+
+`.env.example` holds placeholders only. See [Environment Variables](#environment-variables) below. `.env` is loaded automatically at startup via [godotenv](https://github.com/joho/godotenv) and is already gitignored.
 
 ### 3. Run in development
 
@@ -131,7 +137,7 @@ Create a `server/.env` file (no template is checked into the repo) with your Tax
 go run ./cmd/tbs-server
 ```
 
-The server starts on `http://localhost:$SERVER_PORT` with CORS enabled for all origins. Since there's no hot-reload built in, use a tool like [air](https://github.com/air-verse/air) if you want auto-restart on file changes.
+The server starts on `http://127.0.0.1:$SERVER_PORT` (loopback only, see `SERVER_HOST`) and accepts browser requests from the origins in `CORS_ALLOWED_ORIGINS`. Since there's no hot-reload built in, use a tool like [air](https://github.com/air-verse/air) if you want auto-restart on file changes.
 
 ### 4. Build & run in production
 
@@ -146,15 +152,22 @@ For production deployments, put the binary behind a reverse proxy (Nginx, Caddy,
 
 ## Environment Variables
 
-All variables are loaded from `server/.env` via `godotenv` at startup (see [internal/config/config.go](./pkg/config/config.go)).
+All variables are loaded from `backend/go/.env` via `godotenv` at startup (see [pkg/config/config.go](./pkg/config/config.go)). [.env.example](./.env.example) lists them with placeholders.
 
 | Variable                      | Required | Example                                 | Description                                                            |
 | ----------------------------- | -------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `SERVER_HOST`                 | ⚠️       | `127.0.0.1`                             | Interface to listen on (default `127.0.0.1`; use `0.0.0.0` only behind a firewall or proxy) |
 | `SERVER_PORT`                 | ✅       | `8080`                                  | Port the Gin server listens on (no default — required)                 |
+| `CORS_ALLOWED_ORIGINS`        | ⚠️       | `http://localhost:3000`                 | Comma-separated browser origins allowed to call the server; `*` allows any (default `http://localhost:3000,http://127.0.0.1:3000`) |
+| `AUTH_TOKEN_ENDPOINT_ENABLED` | ⚠️       | `true`                                  | Registers `POST /auth/gettoken` for loopback callers only (default `true`, used by the client's OAuth page) |
+| `OAUTH_DEFAULT_SCOPE`         | ⚠️       | `FullAccess`                            | Token scope for API calls: `Read`, `Write`, `Read_Write`, `Transmit` or `FullAccess` (default `FullAccess`) |
+| `OAUTH_DEFAULT_CATEGORIES`    | ⚠️       | `All`                                   | Comma-separated token categories; required for every scope except `FullAccess` (default `All`) |
 | `SERVER_READ_TIMEOUT_SEC`     | ⚠️       | `15`                                    | Read header timeout in seconds (default `15`)                          |
 | `SERVER_WRITE_TIMEOUT_SEC`    | ⚠️       | `15`                                    | Write timeout in seconds (default `15`)                                |
 | `SERVER_SHUTDOWN_TIMEOUT_SEC` | ⚠️       | `10`                                    | Graceful shutdown timeout in seconds (default `10`)                    |
 | `PUBLIC_API_URL`              | ✅       | `https://testapi.taxbandits.com/v2.0.0` | TaxBandits 2.0.0 API base URL                                          |
+| `TIN_PUBLIC_KEY`              | ⚠️       | `-----BEGIN PUBLIC KEY-----\n...`      | RSA public key from the TaxBandits developer console, used by `/utility/tintokenize`. Write newlines as `\n` |
+| `TIN_KEY_ID`                  | ⚠️       | `<key-guid>`                            | "RSA Public Key ID" from the console. Empty means your current active key    |
 | `OAUTH_URL`                   | ✅       | `https://testoauth.expressauth.net/v2`  | OAuth 2.0 base URL                                                     |
 | `OAUTH_TOKEN_PATH`            | ⚠️       | `/token`                                | Path appended to `OAUTH_URL` for the token endpoint (default `/token`) |
 | `OAUTH_CLIENT_ID`             | ✅       | `<your-taxbandits-client-id>`           | Your TaxBandits Client ID                                              |
@@ -181,7 +194,7 @@ All routes are registered in [internal/router/router.go](./internal/router/route
 
 | Method | Route            | Handler                                               | Description                                   |
 | ------ | ---------------- | ----------------------------------------------------- | --------------------------------------------- |
-| POST   | `/auth/gettoken` | [auth_handler.go](./internal/handler/auth_handler.go) | Manually fetch a fresh OAuth JWT access token |
+| POST   | `/auth/gettoken` | [auth_handler.go](./internal/handler/auth_handler.go) | Fetch an access token for `{"Scope", "Forms"}`. Answers loopback callers only, and only when `AUTH_TOKEN_ENDPOINT_ENABLED` is true. `Forms` (categories) is required unless `Scope` is `FullAccess`. |
 
 ---
 
@@ -240,6 +253,8 @@ Handler: [form1099nec_handler.go](./internal/handler/form1099nec_handler.go) · 
 | GET    | `/form1099nec/get`          | Retrieve return data by `?RecordIds=` (comma-separated)        |
 | POST   | `/form1099nec/validateform` | Validate form payload **without** saving to TaxBandits         |
 
+`StateReconData` belongs at the **top level** of 1099-NEC and 1099-MISC create, update and validateform requests, next to `ReturnData`; the API ignores it inside a record. It is typed by state in [state_recon.go](./pkg/dtos/state_recon.go): Alabama Form A-3 (`AL.FormA3`), Pennsylvania REV-1667 (`PA.REV1667`), Vermont WHT-434 (`VT.WHT434`) and West Virginia IT-103 (`WV.IT103`). Get returns it once per submission in `Form1099Records[].StateReconData`. `ReturnManifest.IsPostal` is not a v2.0.0 field and has been removed (a client that still sends it has it dropped); request postal mailing with `IsDistribution` + `DistributionDetails`.
+
 ---
 
 ### 🧾 Form 1099-MISC — `/form1099misc/*`
@@ -274,12 +289,48 @@ Handler: [form1099utility_handler.go](./internal/handler/form1099utility_handler
 
 ---
 
+### 📎 Attachments — `/attachment/*`
+
+Handler: [attachment_handler.go](./internal/handler/attachment_handler.go) · Service: [attachment_service.go](./pkg/service/attachment_service.go)
+
+Attach one summary PDF (max 2 MB) to a saved form record.
+
+| Method | Route                     | Description                                                                                         |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| POST   | `/attachment/upload`      | JSON passthrough. Body: `SummaryAttachment[]` of `{ RecordId, PDFByte (base64) \| FilePath (URL) }` |
+| POST   | `/attachment/uploadfile`  | `multipart/form-data` with `RecordId` and `file` (PDF). The server base64-encodes it and uploads     |
+| GET    | `/attachment/view`        | Query: `RecordId` → `FilePath` of the attachment                                                    |
+| DELETE | `/attachment/delete`      | Query: `RecordIds` (comma-separated)                                                                |
+
+---
+
+### 🔑 TIN Tokenization — `/utility/*`
+
+Handler: [utility_handler.go](./internal/handler/utility_handler.go) · Service: [utility_service.go](./pkg/service/utility_service.go) · Crypto: [tincrypto.go](./pkg/helper/tincrypto/tincrypto.go)
+
+Calls `PUBLIC_API_URL` + `/utility/tintokenization`. TINs are encrypted before they leave this server: a fresh AES-256 key per request is wrapped with your RSA public key (RSA-OAEP, SHA-256) and each TIN is sealed with AES-GCM under its own nonce.
+
+| Method | Route                     | Description                                                                                                  |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| POST   | `/utility/tintokenize`    | Plain TINs, encrypted here with `TIN_PUBLIC_KEY`. Body: `{ TINDetails: [{ SequenceId, TINType, TIN }] }` (key id comes from `TIN_KEY_ID`) |
+| POST   | `/utility/tintokenization`| Passthrough for TINs you encrypted yourself. Body: `{ KeyId?, EncryptedKey, EncryptedTINDetails: [{ SequenceId, TINType, EncryptedTIN, Nonce }] }` |
+
+Response: `SuccessRecords[{ SequenceId, TINToken }]`, `ErrorRecords`, `Errors`. Up to 100 TINs per call. `TINType` is one of `SSN`, `EIN`, `QI-EIN`, `WP-EIN`, `WT-EIN`, `NQI-EIN`, `ITIN` or `IRSN`.
+
+To use a token on a business or recipient, pass it in `TIN` with `Format: TOKENIZED_TIN`. `Format` accepts only `PLAIN_TIN` and `TOKENIZED_TIN`:
+
+```json
+"TINDetails": { "Format": "TOKENIZED_TIN", "TINType": "SSN", "TIN": "TKN_..." }
+```
+
+---
+
 ## Architecture
 
 ### Layered Structure
 
 ```
-server/
+backend/go/
 ├── cmd/
 │   └── tbs-server/
 │       └── main.go                  # Entrypoint: wires config → services → handlers → router
@@ -287,6 +338,7 @@ server/
 │   ├── config/
 │   │   └── config.go                # godotenv loader → typed Config struct
 │   ├── dtos/                        # Request/response/query models
+│   │   ├── attachment.go
 │   │   ├── auth.go
 │   │   ├── business.go
 │   │   ├── result.go                 # ProxyResult and UpstreamResponse
@@ -295,38 +347,46 @@ server/
 │   │   ├── form1099misc.go
 │   │   ├── form1099nec.go
 │   │   ├── form1099utility.go
-│   │   └── recipient.go
+│   │   ├── recipient.go
+│   │   ├── state_recon.go            # StateReconData by state
+│   │   └── tin.go                    # TIN tokenization models
 │   ├── helper/
 │   │   ├── http/                    # Shared proxy/retry-on-401 helper
-│   │   └── pdfretriever/            # AWS S3 GetObject with SSE-C (AES256)
+│   │   ├── pdfretriever/            # AWS S3 GetObject with SSE-C (AES256)
+│   │   └── tincrypto/               # RSA-OAEP + AES-GCM TIN encryption
 │   ├── service/                     # Business logic + upstream HTTP calls
+│   │   ├── attachment_service.go
+│   │   ├── attachment_service.go
 │   │   ├── auth_service.go           # JWS signing → JWT fetching + 50-min cache
 │   │   ├── business_service.go
 │   │   ├── recipient_service.go
 │   │   ├── form1099nec_service.go
 │   │   ├── form1099misc_service.go
-│   │   └── form1099utility_service.go
+│   │   ├── form1099utility_service.go
+│   │   └── utility_service.go        # TIN tokenization
 │   └── utils/                       # Endpoint paths, mapping, query helpers
 ├── internal/                        # Not importable: this server's own wiring
 │   ├── handler/                     # Per-route Gin handlers (thin layer)
+│   │   ├── attachment_handler.go
 │   │   ├── auth_handler.go
 │   │   ├── business_handler.go
 │   │   ├── recipient_handler.go
 │   │   ├── form1099nec_handler.go
 │   │   ├── form1099misc_handler.go
-│   │   └── form1099utility_handler.go
+│   │   ├── form1099utility_handler.go
+│   │   └── utility_handler.go
 │   ├── middleware/
 │   │   ├── cors.go
 │   │   ├── logger.go
+│   │   ├── loopback.go
 │   │   └── recovery.go
 │   ├── router/
 │   │   └── router.go                 # Gin route registration
-├── tests/                           # External/public SDK API tests
-│   ├── auth_api_test.go
-│   ├── service_api_test.go
-│   └── public_packages_test.go
+├── tests/
+│   └── public_packages_test.go      # Imports only public pkg/... paths (unit tests sit next to their packages)
 ├── go.mod
 ├── go.sum
+├── .env.example                      # Template with placeholders
 └── .env                              # Your local secrets (gitignored)
 ```
 
@@ -357,10 +417,12 @@ server/
 
 ### OAuth Flow (see [auth_service.go](./pkg/service/auth_service.go))
 
-1. **JWS Signing** — Builds a JWT payload with `iss`/`sub` (Client ID), `aud` (User Token), `iat`, `scope` (default: `FullAccess`), `categories` (default: `["All"]`), then signs with `HS256` using the Client Secret.
-2. **Token Exchange** — Calls `GET {OAUTH_URL}{OAUTH_TOKEN_PATH}` with an `Authentication: <jws>` header → receives `AccessToken`.
-3. **Caching** — Tokens are stored in-process, keyed by `scope::forms`, with a 50-minute TTL (slightly under TaxBandits' 60-min expiry for safety).
-4. **Auto-Refresh** — The shared `pkg/helper/http.CallWithRetry` helper catches HTTP 401 from TaxBandits → calls `GetJWT(ctx, "", nil, true)` to force a `FullAccess`/`All` token refresh and retries the original request once.
+1. **JWS Signing** — Signs a fresh JWS for every token request (the OAuth server accepts it for 5 minutes) with `iss`/`sub` (Client ID), `aud` (User Token), `iat`, `scope` (default `OAUTH_DEFAULT_SCOPE`) and `categories` (default `OAUTH_DEFAULT_CATEGORIES`; omitted for `FullAccess` with none), using `HS256` and the Client Secret.
+2. **Token Exchange** — Calls `GET {OAUTH_URL}{OAUTH_TOKEN_PATH}` with an `Authentication: Bearer <jws>` header → receives `AccessToken` and `ExpiresIn`. API calls send `Authorization: Bearer <AccessToken>`.
+3. **Caching** — Tokens are stored in-process per scope and categories, and expire 5 minutes before `ExpiresIn` (3600s). Concurrent requests for the same token share one OAuth call.
+4. **Auto-Refresh** — On HTTP 401, `pkg/helper/http.CallWithRetry` forces a refresh **with the same scope and categories** and retries once. It never escalates to `FullAccess`.
+5. **Transmit** — `/form1099utility/transmit` uses a token that permits Transmit: the default token when the default scope is `FullAccess`, otherwise a `Transmit` token with the default categories.
+6. **Errors** — An OAuth refusal returns `*dtos.AuthError` (HTTP status, `StatusMessage`, `Errors`, raw body). Match the documented codes with `errors.Is`: `dtos.ErrAuthenticationHeaderMissing` (AUTH-100002), `dtos.ErrInvalidJWS` (AUTH-100005), `dtos.ErrInvalidScope` (AUTH-100048), `dtos.ErrInvalidCategories` (AUTH-100051).
 
 ### Draft PDF Proxy (uses [pdf_retriever.go](./pkg/helper/pdfretriever/pdf_retriever.go))
 
@@ -381,8 +443,9 @@ retrieve any S3 PDF that uses the configured SSE-C credentials.
 
 ## Port & CORS
 
-- **Port**: Set via `SERVER_PORT` in `.env` (no hardcoded default)
-- **CORS**: Enabled for all origins via [internal/middleware/cors.go](./internal/middleware/cors.go) (no restrictions). Tighten in production with origin whitelisting.
+- **Address**: `SERVER_HOST` (default `127.0.0.1`) and `SERVER_PORT` (no hardcoded default)
+- **CORS**: Only the origins in `CORS_ALLOWED_ORIGINS` get CORS headers, via [internal/middleware/cors.go](./internal/middleware/cors.go)
+- **Token endpoint**: `/auth/gettoken` answers loopback callers only ([internal/middleware/loopback.go](./internal/middleware/loopback.go)); behind a reverse proxy on the same host every request looks local, so set `AUTH_TOKEN_ENDPOINT_ENABLED=false` there
 - **Timeouts**: `ReadHeaderTimeout` / `WriteTimeout` are configurable via `SERVER_READ_TIMEOUT_SEC` / `SERVER_WRITE_TIMEOUT_SEC`
 
 ---
@@ -397,9 +460,7 @@ retrieve any S3 PDF that uses the configured SSE-C credentials.
 | `gofmt -l .`                                               | List any files that aren't gofmt-formatted  |
 | `go test ./...`                                           | Run the test suite                          |
 
-CI (`.github/workflows/server-ci.yml`) runs the gofmt/vet/test checks above on every push or pull request touching `server/**`.
-
-The test package imports only public `pkg/...` paths. It covers service request construction, OAuth caching and forced refresh, HTTP response classification/retry, PDF-retriever input validation, and public DTO result/error behavior.
+Tests sit next to their packages, plus `tests/public_packages_test.go`, which imports only public `pkg/...` paths. Together they cover service request construction, OAuth caching and forced refresh, HTTP response classification/retry, PDF-retriever input validation, TIN encryption, attachments, middleware, and public DTO result/error behavior.
 
 ---
 
@@ -422,7 +483,7 @@ The test package imports only public `pkg/...` paths. It covers service request 
 
 ### CORS Errors in Browser
 
-- Ensure the server is reachable at the `VITE_API_BASE_URL` defined in the client
+- Ensure the server is reachable at the `VITE_API_BASE_URL` set in the frontend `.env`
 - Confirm the server process is running on the port set in `SERVER_PORT`
 
 ### "no required module provides package ..." on build
@@ -445,23 +506,23 @@ The test package imports only public `pkg/...` paths. It covers service request 
 
 ## Next Steps
 
-1. Create `.env` with your TaxBandits credentials
+1. Copy `.env.example` to `.env` and fill in your TaxBandits credentials
 2. Start server: `go run ./cmd/tbs-server`
 3. Verify with a quick sanity test:
    ```bash
-   curl -X POST http://localhost:$SERVER_PORT/auth/gettoken \
+   curl -X POST http://127.0.0.1:$SERVER_PORT/auth/gettoken \
      -H "Content-Type: application/json" \
-     -d '{"scope":"FullAccess","forms":["All"]}'
+     -d '{"Scope":"FullAccess","Forms":["All"]}'
    ```
-4. Start the frontend client (see [../client/README.md](../client/README.md))
+4. Start the frontend (see [../../frontend/README.md](../../frontend/README.md))
 5. Extend handlers/services to add custom business logic or new TaxBandits endpoints
 
 ---
 
 📚 **Related Documentation**
 
-- [Root SDK README](../README.md) — Full SDK overview, module summary, typical workflow
-- [Client README](../client/README.md) — React dashboard setup & component library
+- [Root README](../../README.md) — Overview and quick start for all backends
+- [Frontend README](../../frontend/README.md) — React dashboard setup & components
 - [Official TaxBandits API 2.0.0 Docs](https://developer.taxbandits.com/docs/2.0.0/Business/Overview)
   - [Business Overview](https://developer.taxbandits.com/docs/2.0.0/Business/Overview)
   - [Business Create](https://developer.taxbandits.com/docs/2.0.0/Business/Create)

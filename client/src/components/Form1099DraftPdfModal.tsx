@@ -41,12 +41,10 @@ export default function Form1099DraftPdfModal({
       .requestDraftPdfUrl(record.RecordId)
       .then((result) => {
         const data = getDraftPdfPayload(result);
-        if (data.DraftPdfUrl) {
-          setPdfUrl(
-            form1099UtilityService.getDraftPdfFileUrl(data.DraftPdfUrl),
-          );
+        if (data.DraftPdfPath) {
+          setPdfUrl(form1099UtilityService.getDraftPdfFileUrl(data.DraftPdfPath));
         } else {
-          setError(data.Error?.Message || "Draft PDF URL was not returned.");
+          setError(data.Error?.Message || "Draft PDF path was not returned.");
         }
       })
       .catch((err) => {
