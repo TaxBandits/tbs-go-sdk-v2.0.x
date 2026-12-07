@@ -8,24 +8,40 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Options configures the security-sensitive parts of the router.
+type Options struct {
+	// CORSAllowedOrigins lists the browser origins allowed to call the server; "*" allows any.
+	CORSAllowedOrigins []string
+	// TokenEndpointEnabled registers POST /auth/gettoken, which hands a raw access token to the
+	// caller. When enabled it answers only requests from loopback addresses.
+	TokenEndpointEnabled bool
+}
+
 // New builds the Gin engine for the server, registering CORS/logging/
 // recovery middleware and every /auth, /business, /recipient,
-// /form1099utility, /form1099nec, and /form1099misc route onto the given
+// /form1099utility, /form1099nec, /form1099misc, /attachment, and /utility route onto the given
 // handlers.
 func New(
+	opts Options,
 	authHandler handler.AuthHandler,
 	businessHandler handler.BusinessHandler,
 	recipientHandler handler.RecipientHandler,
 	form1099UtilityHandler handler.Form1099UtilityHandler,
 	form1099NecHandler handler.Form1099NecHandler,
 	form1099MiscHandler handler.Form1099MiscHandler,
+	attachmentHandler handler.AttachmentHandler,
+	utilityHandler handler.UtilityHandler,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
 	router := gin.New()
-	router.Use(middleware.CORS(), middleware.Logger(), middleware.Recovery())
+	// Log the connection's peer address rather than a client-supplied X-Forwarded-For.
+	_ = router.SetTrustedProxies(nil)
+	router.Use(middleware.CORS(opts.CORSAllowedOrigins), middleware.Logger(), middleware.Recovery())
 
-	router.POST("/auth/gettoken", authHandler.GetJWTToken)
+	if opts.TokenEndpointEnabled {
+		router.POST("/auth/gettoken", middleware.LoopbackOnly(), authHandler.GetJWTToken)
+	}
 
 	businessRoutes := router.Group("/business")
 	{
@@ -85,6 +101,20 @@ func New(
 		form1099MiscRoutes.PUT("/update", form1099MiscHandler.Update)
 		form1099MiscRoutes.GET("/get", form1099MiscHandler.Get)
 		form1099MiscRoutes.POST("/validateform", form1099MiscHandler.ValidateForm)
+	}
+
+	attachmentRoutes := router.Group("/attachment")
+	{
+		attachmentRoutes.POST("/upload", attachmentHandler.Upload)
+		attachmentRoutes.POST("/uploadfile", attachmentHandler.UploadFile)
+		attachmentRoutes.GET("/view", attachmentHandler.View)
+		attachmentRoutes.DELETE("/delete", attachmentHandler.Delete)
+	}
+
+	utilityRoutes := router.Group("/utility")
+	{
+		utilityRoutes.POST("/tintokenization", utilityHandler.TinTokenization)
+		utilityRoutes.POST("/tintokenize", utilityHandler.TinTokenize)
 	}
 
 	return router

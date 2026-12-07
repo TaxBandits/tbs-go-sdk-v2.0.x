@@ -3,21 +3,23 @@ import { ExternalLink, Loader2, Printer, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   form1099UtilityService,
-  type Form1099W2ListRecords,
-  type Form1099W2PdfUrlsRecords,
+  type Form1099UtilityListRecords,
+  type Form1099UtilityPdfUrlsRecords,
   type PdfFiles,
   type RequestPdfUrlsResponse,
 } from "../services/form1099UtilityService";
 
 interface Form1099PdfUrlsModalProps {
-  record: Form1099W2ListRecords | null;
+  record: Form1099UtilityListRecords | null;
   onClose: () => void;
   onError?: (
     errors: { Id?: string; Name?: string; Message?: string }[],
   ) => void;
 }
 
-const COPY_LABELS: { key: keyof Form1099W2PdfUrlsRecords; label: string }[] = [
+type CopyKey = "CopyB" | "CopyC" | "CopyD" | "Copy1" | "Copy2" | "Copy4Up";
+
+const COPY_LABELS: { key: CopyKey; label: string }[] = [
   { key: "CopyB", label: "Copy B" },
   { key: "CopyC", label: "Copy C" },
   { key: "CopyD", label: "Copy D" },
@@ -38,9 +40,9 @@ export default function Form1099PdfUrlsModal({
   onError,
 }: Form1099PdfUrlsModalProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [records, setRecords] = useState<Form1099W2PdfUrlsRecords | null>(null);
+  const [records, setRecords] = useState<Form1099UtilityPdfUrlsRecords | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeCopy, setActiveCopy] = useState<string | null>(null);
+  const [activeCopy, setActiveCopy] = useState<CopyKey | null>(null);
 
   useEffect(() => {
     if (!record) {
@@ -117,12 +119,10 @@ export default function Form1099PdfUrlsModal({
   );
 
   const activeFiles: PdfFiles | undefined = activeCopy
-    ? (records?.[activeCopy as keyof Form1099W2PdfUrlsRecords] as
-        | PdfFiles
-        | undefined)
+    ? records?.[activeCopy]
     : undefined;
 
-  const rawUrl = activeFiles?.Unmasked || activeFiles?.Masked;
+  const rawUrl = activeFiles?.UnmaskedPath || activeFiles?.MaskedPath;
   const viewUrl = rawUrl
     ? form1099UtilityService.getDraftPdfFileUrl(rawUrl)
     : null;

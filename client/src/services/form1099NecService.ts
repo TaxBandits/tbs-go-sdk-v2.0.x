@@ -24,7 +24,6 @@ export interface DistributionDetails {
 }
 
 export interface ReturnManifest {
-  IsPostal?: boolean;
   IsFederal?: boolean;
   IsState?: boolean;
   IsDistribution?: boolean;

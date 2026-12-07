@@ -46,4 +46,13 @@ const (
 	Form1099MiscUpdateEndpoint       = "/form1099misc/update"
 	Form1099MiscGetEndpoint          = "/form1099misc/get"
 	Form1099MiscValidateFormEndpoint = "/form1099misc/validateform"
+
+	AttachmentUploadEndpoint = "/attachment/upload"
+	AttachmentViewEndpoint   = "/attachment/view"
+	AttachmentDeleteEndpoint = "/attachment/delete"
+
+	UtilityTinTokenizationEndpoint = "/utility/tintokenization"
 )
+
+// MaxAttachmentBytes is the largest PDF the API accepts as a summary attachment (2 MB).
+const MaxAttachmentBytes = 2 << 20

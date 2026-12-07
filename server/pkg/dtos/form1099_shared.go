@@ -21,9 +21,9 @@ type ReturnHeader struct {
 	Business *Business `json:"Business"`
 }
 
-// ReturnManifest describes which filing channels (postal, federal, state, distribution) apply to a return.
+// ReturnManifest describes which filing channels (federal, state, distribution) apply to a return.
+// Postal mailing is requested with IsDistribution and DistributionDetails.
 type ReturnManifest struct {
-	IsPostal            bool                 `json:"IsPostal"`
 	IsFederal           bool                 `json:"IsFederal"`
 	IsState             bool                 `json:"IsState"`
 	IsDistribution      bool                 `json:"IsDistribution"`

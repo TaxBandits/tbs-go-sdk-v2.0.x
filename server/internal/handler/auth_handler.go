@@ -3,9 +3,9 @@ package handler
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/dtos"
 	"github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/service"
+	"github.com/gin-gonic/gin"
 )
 
 // AuthHandler handles the manual OAuth token endpoint.
@@ -29,11 +29,18 @@ func (h *authHandler) GetJWTToken(c *gin.Context) {
 		return
 	}
 
-	token, err := h.service.GetJWT(c.Request.Context(), request.Scope, request.Forms, false)
+	scope, err := service.ValidateTokenRequest(request.Scope, request.Forms)
+	if err != nil {
+		WriteValidationError(c, err.Error())
+		return
+	}
+
+	token, err := h.service.GetJWT(c.Request.Context(), scope, request.Forms, false)
 	if err != nil {
 		WriteInternalError(c, err)
 		return
 	}
 
+	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"Response": token})
 }

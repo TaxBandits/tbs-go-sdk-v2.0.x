@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../api/errors";
 import {
   useEffect,
   useState,
@@ -457,10 +458,10 @@ export default function AddressBookPage() {
         TINType: r.TINDetails?.TINType || "EIN",
         TIN: (r.TINDetails?.TIN || "").replace(/[^0-9]/g, ""),
         TINFormat:
-          (r.TINDetails?.Format as
-            | "PLAIN_TIN"
-            | "ENCRYPTED_TIN"
-            | "TOKENIZED_TIN") || "PLAIN_TIN",
+          r.TINDetails?.Format === "TOKENIZED_TIN" ||
+          r.TINDetails?.Format === "TOKEN"
+            ? "TOKENIZED_TIN"
+            : "PLAIN_TIN",
         TINToken: r.TINDetails?.TINToken || "",
         TINLast4: r.TINDetails?.Last4Digit || "",
         Address: {
@@ -534,13 +535,13 @@ export default function AddressBookPage() {
               isEditing && !data.TIN
                 ? undefined
                 : {
-                    TINType: data.TINType,
-                    TIN: data.TIN,
                     Format: data.TINFormat,
-                    TINToken:
+                    TINType: data.TINType,
+                    // For TOKENIZED_TIN the token itself is passed in TIN.
+                    TIN:
                       data.TINFormat === "TOKENIZED_TIN"
-                        ? data.TINToken || undefined
-                        : undefined,
+                        ? data.TINToken
+                        : data.TIN,
                   },
             IndividualNm:
               data.RecipientType === "Individual"
@@ -662,11 +663,12 @@ export default function AddressBookPage() {
                     {
                       Id: "",
                       Name: "",
-                      Message:
-                        error.message ||
-                        (isEditing
+                      Message: apiErrorMessage(
+                        error,
+                        isEditing
                           ? "Failed to update recipient"
-                          : "Failed to create recipient"),
+                          : "Failed to create recipient",
+                      ),
                     },
                   ],
                 },

@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"encoding/json"
 
 	model "github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/dtos"
@@ -14,13 +15,8 @@ func MapBusinessRequest(request model.BusinessesRequest) map[string]any {
 		return map[string]any{"Businesses": []any{}}
 	}
 
-	payload := make(map[string]any)
-	data, err := json.Marshal(request)
+	payload, err := toPayload(request)
 	if err != nil {
-		return map[string]any{"Businesses": []any{}}
-	}
-
-	if err := json.Unmarshal(data, &payload); err != nil {
 		return map[string]any{"Businesses": []any{}}
 	}
 
@@ -34,14 +30,7 @@ func MapBusinessRequest(request model.BusinessesRequest) map[string]any {
 // MapAddDBARequest converts an AddDBARequest into a generic JSON payload
 // map for the TaxBandits API.
 func MapAddDBARequest(request model.AddDBARequest) map[string]any {
-	payload := make(map[string]any)
-	data, err := json.Marshal(request)
-	if err != nil {
-		return payload
-	}
-
-	_ = json.Unmarshal(data, &payload)
-	return payload
+	return MapJSON(request)
 }
 
 // MapRecipientsRequest converts a RecipientsRequest into the JSON payload
@@ -52,13 +41,8 @@ func MapRecipientsRequest(request model.RecipientsRequest) map[string]any {
 		return map[string]any{"Recipients": []any{}}
 	}
 
-	payload := make(map[string]any)
-	data, err := json.Marshal(request)
+	payload, err := toPayload(request)
 	if err != nil {
-		return map[string]any{"Recipients": []any{}}
-	}
-
-	if err := json.Unmarshal(data, &payload); err != nil {
 		return map[string]any{"Recipients": []any{}}
 	}
 
@@ -72,12 +56,28 @@ func MapRecipientsRequest(request model.RecipientsRequest) map[string]any {
 // MapJSON round-trips request through JSON marshal/unmarshal to produce
 // a generic map payload, for requests with no field defaulting needs.
 func MapJSON(request any) map[string]any {
-	payload := make(map[string]any)
+	payload, err := toPayload(request)
+	if err != nil {
+		return make(map[string]any)
+	}
+	return payload
+}
+
+// toPayload encodes request as a JSON object map. Numbers are kept as json.Number so they are
+// re-sent exactly as given: a float64 cannot hold integers beyond 2^53, such as an 18-digit bank
+// account number in state recon data.
+func toPayload(request any) (map[string]any, error) {
 	data, err := json.Marshal(request)
 	if err != nil {
-		return payload
+		return nil, err
 	}
 
-	_ = json.Unmarshal(data, &payload)
-	return payload
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+
+	payload := make(map[string]any)
+	if err := decoder.Decode(&payload); err != nil {
+		return nil, err
+	}
+	return payload, nil
 }

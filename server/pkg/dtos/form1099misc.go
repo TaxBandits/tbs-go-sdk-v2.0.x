@@ -5,6 +5,9 @@ type Form1099MiscCreateRequest struct {
 	SubmissionManifest *SubmissionManifest `json:"SubmissionManifest"`
 	ReturnHeader       *ReturnHeader       `json:"ReturnHeader"`
 	ReturnData         []MiscReturnData    `json:"ReturnData"`
+	// StateReconData carries the submission's state reconciliation details. The API reads it only
+	// here, at the top level of the request.
+	StateReconData *StateRecon `json:"StateReconData,omitempty"`
 }
 
 // MiscReturnData holds a single Form 1099-MISC return, linking its recipient and form data to the submission.
@@ -55,7 +58,7 @@ type MiscStateDetails struct {
 // Form1099MiscCreateResponse is the response returned after creating or updating Form 1099-MISC records.
 type Form1099MiscCreateResponse struct {
 	SubmissionId    *string                     `json:"SubmissionId"`
-	ScheduleFiling  *ScheduleFiling                     `json:"ScheduleFiling"`
+	ScheduleFiling  *ScheduleFiling             `json:"ScheduleFiling"`
 	BusinessId      *string                     `json:"BusinessId"`
 	PayerRef        *string                     `json:"PayerRef"`
 	DBARef          *string                     `json:"DBARef"`
@@ -99,7 +102,7 @@ type Form1099MiscRecord struct {
 	SubmissionManifest *SubmissionManifest    `json:"SubmissionManifest"`
 	ReturnHeader       *ReturnHeader          `json:"ReturnHeader"`
 	ReturnData         []MiscReturnGetDetails `json:"ReturnData"`
-	StateReconData     any                    `json:"StateReconData"`
+	StateReconData     *StateRecon            `json:"StateReconData"`
 }
 
 // MiscReturnGetDetails holds a single Form 1099-MISC return as returned by the get endpoint.
@@ -109,7 +112,6 @@ type MiscReturnGetDetails struct {
 	ReturnManifest *ReturnManifest     `json:"ReturnManifest"`
 	Recipient      *Recipient          `json:"Recipient"`
 	MISCFormData   *MiscFormGetDetails `json:"MISCFormData"`
-	StateReconData *StateRecon         `json:"StateReconData"`
 }
 
 // MiscFormGetDetails holds the Form 1099-MISC income, withholding, and state amounts as returned by the get endpoint.

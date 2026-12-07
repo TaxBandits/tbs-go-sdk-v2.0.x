@@ -15,6 +15,7 @@ import {
 import { payerService } from "../services/payerService";
 import { recipientService } from "../services/recipientService";
 import { BusinessListEntry, RecipientListEntry } from "../types";
+import { displayName } from "../utils/displayName";
 
 const STEPS = ["Identify Payer & Payee Partners", "Box Fields"] as const;
 type Step = (typeof STEPS)[number];
@@ -395,7 +396,7 @@ export default function CreateForm1099Wizard({
                 <option value="">Select a business...</option>
                 {businesses.map((b) => (
                   <option key={b.BusinessId} value={b.BusinessId}>
-                    {b.BusinessNm} ({"•".repeat(4)}
+                    {displayName(b.BusinessNm, b.IndividualNm)} ({"•".repeat(4)}
                     {b.TINDetails?.Last4Digit}) - Ref: {b.PayerRef}
                   </option>
                 ))}
@@ -455,7 +456,7 @@ export default function CreateForm1099Wizard({
                 <option value="">Select a recipient...</option>
                 {recipients.map((r) => (
                   <option key={r.RecipientId} value={r.RecipientId}>
-                    {r.BusinessNm} ({r.TINDetails?.TINType}) - Ref: {r.PayeeRef}
+                    {displayName(r.BusinessNm, r.IndividualNm)} ({r.TINDetails?.TINType}) - Ref: {r.PayeeRef}
                   </option>
                 ))}
               </select>

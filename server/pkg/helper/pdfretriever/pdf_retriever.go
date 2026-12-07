@@ -55,13 +55,7 @@ func (s *pdfRetriever) Fetch(ctx context.Context, pdfURL string) (*File, error) 
 		key = strings.TrimPrefix(parsed.Path, "/")
 	}
 
-	// The .NET reference (Utility.WebStorageConnection) passes this config value
-	// straight through as ServerSideEncryptionCustomerProvidedKey without decoding
-	// it first — the AWS SDK there accepts the customer key already base64-encoded.
-	// aws-sdk-go-v2's SSECustomerKey field is placed directly into the
-	// x-amz-server-side-encryption-customer-key header (already expected to be
-	// base64), so it must NOT be decoded to raw bytes here — decoding produced
-	// invalid (non-ASCII) header bytes and every request failed before hitting S3.
+	// SSECustomerKey takes the base64-encoded key as-is; do not decode it.
 	sseKey := s.cfg.Base64Key
 	sseAlgorithm := "AES256"
 

@@ -1,113 +1,103 @@
 ## Overview
 
-The **TaxBandits Client** is a modern React 19 + TypeScript SPA (Single Page Application) built with Vite. It provides a ready-to-use dashboard with pre-built UI components and service layers for managing:
+A React 19 + TypeScript single-page app built with Vite. It is a ready-to-use dashboard for the TaxBandits API 2.0.0 and works with any backend in [`../backend`](../backend):
 
-- 🏢 **Business (Payer) management** — Create, update, list, delete payers and DBAs
-- 👥 **Recipient management** — Vendor/contractor directory with assignment & DBA support
-- 📄 **Form 1099-NEC** — Nonemployee Compensation forms with multi-return submissions
-- 🧾 **Form 1099-MISC** — Miscellaneous Income forms with full field support
-- 📊 **Form Dashboard** — List, status tracking, PDF previews, e-file transmit, delete, and audit logs
+- 🏢 **Business (payer) management**: create, update, list, delete, activate/deactivate, DBAs
+- 👥 **Recipient management**: address book with assign/unassign and DBA support
+- 📄 **Form 1099-NEC / 1099-MISC**: multi-step create wizard, update, validate
+- 📊 **Forms dashboard**: list, status, draft and final PDFs, transmit, delete, status log
+- 📎 **Attachments**: upload, view and delete a summary PDF (max 2 MB) on a saved record
+- 🔑 **TIN tokenization**: turn up to 100 plain TINs into tokens per request
 
 ---
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- **Node.js** >= 18.x
-- **Backend server running** — The client proxies all API calls to the Go backend (see [../server/README.md](../server/README.md))
+- **Node.js** 18 or later
+- **A running backend**. All API calls go to it (see the [root README](../README.md#quick-start)).
 
 ### 1. Install dependencies
 
 ```bash
-cd client
+cd frontend
 npm install
 ```
 
-### 2. Configure environment
-
-Copy `.env.example` to `.env` and update if needed:
+### 2. Configure the environment
 
 ```bash
 cp .env.example .env
 ```
 
-By default the client connects to the local backend at `http://localhost:8080` (see `.env.example`).
+Set `VITE_API_BASE_URL` to your backend's URL. The default, `http://localhost:8080`, is the Go backend. The Node, Python and .NET backends default to `http://localhost:5062`.
 
-### 3. Run development server
+### 3. Run the dev server
 
 ```bash
 npm run dev
 ```
 
-Vite starts the client at **http://localhost:3000** with hot-module replacement (HMR).
+The app starts at **<http://localhost:3000>** with hot reload.
 
-### 4. Build for production
+### Other commands
 
-```bash
-npm run build
-```
-
-Output is generated in the `dist/` directory. Deploy the contents to any static host (Netlify, Vercel, S3, Nginx, etc.).
-
-### 5. Preview production build
-
-```bash
-npm run preview
-```
-
-### 6. Type-check (no emit)
-
-```bash
-npm run lint
-```
+| Command | Purpose |
+| --- | --- |
+| `npm run build` | Production build into `dist/` (deploy to any static host) |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | Type-check (`tsc --noEmit`) |
+| `npm run clean` | Remove `dist/` |
 
 ---
 
-## Environment Variables
+## Environment variables
 
-All variables are Vite-styled (prefixed with `VITE_`) and are inlined at build time.
+Vite inlines `VITE_` variables at build time.
 
-| Variable            | Default                 | Required | Description                         |
-| ------------------- | ----------------------- | -------- | ----------------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:8080` | ✅       | Base URL for the backend Go SDK server |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | Base URL of the backend server |
 
-> ⚠️ **Important**: Never put secrets in client env variables. All TaxBandits credentials live in the **server** `.env`.
+> ⚠️ Never put secrets in frontend env variables. TaxBandits credentials belong only in the backend `.env`.
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
-client/
+frontend/
 ├── src/
 │   ├── api/
-│   │   └── client.ts               # Axios instance with base URL + interceptors
+│   │   ├── client.ts                 # Axios instance (base URL, JSON, interceptors)
+│   │   └── errors.ts                 # Error helpers
 │   ├── services/
-│   │   ├── payerService.ts         # Business CRUD + DBA management
-│   │   ├── recipientService.ts     # Recipient CRUD + assign/unassign + DBA
-│   │   ├── form1099NecService.ts   # 1099-NEC create/update/get/validate
-│   │   ├── form1099MiscService.ts  # 1099-MISC create/update/get/validate
-│   │   └── form1099UtilityService.ts  # List/status/PDFs/transmit/delete/log
-│   ├── components/                 # Pre-built UI (see table below)
-│   ├── types/
-│   │   └── index.ts                # Shared TypeScript interfaces
-│   ├── constants.ts                # App-wide constants
-│   ├── App.tsx                     # Root component + routes
-│   ├── main.tsx                    # React entry
-│   └── index.css                   # Tailwind 4 global styles
-├── index.html                      # Vite HTML entry
-├── vite.config.ts                  # Vite + React plugin + Tailwind config
-├── tsconfig.json                   # TypeScript strict mode enabled
+│   │   ├── payerService.ts           # Business CRUD + DBAs
+│   │   ├── recipientService.ts       # Recipient CRUD + assign/unassign + DBAs
+│   │   ├── form1099NecService.ts     # 1099-NEC create/update/get/validate
+│   │   ├── form1099MiscService.ts    # 1099-MISC create/update/get/validate
+│   │   ├── form1099UtilityService.ts # List/status/PDFs/transmit/delete/log
+│   │   ├── attachmentService.ts      # Summary PDF upload/view/delete
+│   │   └── tinTokenizationService.ts # TIN tokenization
+│   ├── components/                   # UI (see below)
+│   ├── utils/
+│   │   └── displayName.ts            # Business/recipient display-name helper
+│   ├── types/index.ts                # Shared TypeScript interfaces
+│   ├── constants.ts                  # App-wide constants
+│   ├── App.tsx                       # Root component + routes
+│   ├── main.tsx                      # React entry
+│   └── index.css                     # Tailwind 4 styles
+├── index.html
+├── vite.config.ts
+├── tsconfig.json
 ├── package.json
 └── .env.example
 ```
 
 ---
 
-## Service Layer
-
-The client ships with five typed service modules. Import them anywhere in your app:
+## Services
 
 ```ts
 import { payerService } from "./services/payerService";
@@ -115,154 +105,143 @@ import { recipientService } from "./services/recipientService";
 import { form1099NecService } from "./services/form1099NecService";
 import { form1099MiscService } from "./services/form1099MiscService";
 import { form1099UtilityService } from "./services/form1099UtilityService";
+import { attachmentService } from "./services/attachmentService";
+import { tinTokenizationService } from "./services/tinTokenizationService";
 ```
 
 ### payerService
 
-| Method                                                                                         | Description                               |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `savePayer({ Businesses })`                                                                    | Create one or more businesses             |
-| `updatePayer({ Businesses })`                                                                  | Update existing businesses                |
-| `deletePayer(businessId)`                                                                      | Delete a business                         |
-| `getBusinesses(params)`                                                                        | Paginated list with name/TIN/date filters |
-| `getBusinessById(businessId)`                                                                  | Full details for one business             |
-| `activatePayer(businessIds)`                                                                   | Reactivate deactivated businesses         |
-| `deactivatePayer(businessIds)`                                                                 | Temporarily deactivate                    |
-| `addDBA(dbaData)` / `updateDBA(dbaData)` / `listDBA(params)` / `deleteDBA(businessId, dbaIds)` | DBA sub-management                        |
+| Method | Description |
+| --- | --- |
+| `savePayer({ Businesses })` | Create one or more businesses |
+| `updatePayer({ Businesses })` | Update businesses |
+| `deletePayer(businessId)` | Delete a business |
+| `getBusinesses(params)` | Paginated list with name/TIN/date filters |
+| `getBusinessById(businessId)` | One business in full |
+| `activatePayer(businessIds)` / `deactivatePayer(businessIds)` | Toggle active state |
+| `addDBA` / `updateDBA` / `listDBA` / `deleteDBA` | DBA management |
 
 ### recipientService
 
-| Method                                                   | Description                                  |
-| -------------------------------------------------------- | -------------------------------------------- |
-| `createRecipient(data)`                                  | Create a new recipient                       |
-| `updateRecipient(data)`                                  | Update recipient                             |
-| `deleteRecipient(recipientId)`                           | Delete recipient                             |
-| `getRecipients(params)`                                  | Filtered list (business, active, date range) |
-| `getRecipientById(recipientId)`                          | Single recipient detail                      |
-| `reactivateRecipient(id)` / `deactivateRecipient(id)`    | Toggle active state                          |
-| `assignRecipient(data)` / `unassignRecipient(data)`      | Assign recipients to business                |
-| `addDBA()` / `updateDBA()` / `listDBA()` / `deleteDBA()` | Recipient-level DBA support                  |
+| Method | Description |
+| --- | --- |
+| `createRecipient(data)` / `updateRecipient(data)` | Create or update recipients |
+| `deleteRecipient(recipientId)` | Delete a recipient |
+| `getRecipients(params)` | Filtered list (business, active, date range) |
+| `getRecipientById(recipientId)` | One recipient |
+| `reactivateRecipient(id)` / `deactivateRecipient(id)` | Toggle active state |
+| `assignRecipient(data)` / `unassignRecipient(data)` | Assign recipients to a business |
+| `addDBA` / `updateDBA` / `listDBA` / `deleteDBA` | Recipient DBA management |
 
-### form1099NecService
+### form1099NecService and form1099MiscService
 
-| Method                  | Description                                  |
-| ----------------------- | -------------------------------------------- |
-| `create(request)`       | Create 1099-NEC returns (multi-return batch) |
-| `update(request)`       | Update saved 1099-NEC returns                |
-| `get({ recordIds })`    | Retrieve 1099-NEC by RecordId(s)             |
-| `validateForm(request)` | Validate data without persisting             |
+| Method | Description |
+| --- | --- |
+| `create(request)` | Create returns (several per submission) |
+| `update(request)` | Update saved returns |
+| `get({ recordIds })` | Get returns by RecordId |
+| `validateForm(request)` | Validate without saving |
 
-### form1099MiscService
-
-Same shape as `form1099NecService` but with MISC-specific fields (Rents, Royalties, Medical Payments, etc.).
+MISC uses the same methods with MISC fields (rents, royalties, medical payments and so on).
 
 ### form1099UtilityService
 
-Cross-form operations (works for both 1099-NEC / 1099-MISC / W-2).
+Works across 1099-NEC, 1099-MISC and W-2.
 
-| Method                                       | Description                           |
-| -------------------------------------------- | ------------------------------------- |
-| `list(request)`                              | Paginated cross-form list             |
-| `status({ submissionId, recordIds })`        | Federal + state + distribution status |
-| `requestDraftPdfUrl(recordId)`               | Pre-transmit draft PDF URL            |
-| `getDraftPdfFileUrl(draftPdfUrl)`            | Builds proxied download URL           |
-| `requestPdfUrls({ submissionId, recordId })` | Post-transmit Copy B/C/1/2/D PDFs     |
-| `delete({ submissionId, recordIds })`        | Remove saved (untransmitted) records  |
-| `transmit({ submissionId, recordIds })`      | E-file to IRS + states                |
-| `statusLog({ recordId })`                    | Full status change audit log          |
+| Method | Description |
+| --- | --- |
+| `list(request)` | Paginated list across forms |
+| `status({ submissionId, recordIds })` | Federal, state and distribution status |
+| `requestDraftPdfUrl(recordId)` / `getDraftPdfFileUrl(url)` | Draft PDF before transmit (downloaded through the backend) |
+| `requestPdfUrls({ submissionId, recordId })` | Final PDFs after transmit (Copy B/C/1/2/D) |
+| `delete({ submissionId, recordIds })` | Delete saved, untransmitted records |
+| `transmit({ submissionId, recordIds })` | E-file to the IRS and states |
+| `statusLog({ recordId })` | Status history |
 
----
+### attachmentService
 
-## UI Components
+| Method | Description |
+| --- | --- |
+| `uploadFile(recordId, file)` | Upload a PDF (max 2 MB, `MAX_ATTACHMENT_BYTES`) |
+| `uploadFromUrl(recordId, filePath)` | Attach a PDF by URL |
+| `view(recordId)` | Get the attachment's file path |
+| `delete(recordIds)` | Remove attachments |
 
-Pre-built, composable components in `src/components/`:
+### tinTokenizationService
 
-| Component                    | Purpose                                    |
-| ---------------------------- | ------------------------------------------ |
-| `LoginPage.tsx`              | OAuth login entry                          |
-| `OAuthPage.tsx`              | OAuth callback handler                     |
-| `OverviewPage.tsx`           | Dashboard landing page                     |
-| `Dashboard.tsx`              | Main shell/navigation wrapper              |
-| `PayerOffcanvas.tsx`         | Slide-out business create/edit form        |
-| `AddressBookPage.tsx`        | Recipient directory page                   |
-| `RecipientDetailPanel.tsx`   | Recipient detail side panel                |
-| `AddRecipientWizard.tsx`     | Multi-step add recipient flow              |
-| `AssignRecipientModal.tsx`   | Modal for assigning recipients             |
-| `Form1099SeriesPage.tsx`     | Forms dashboard (list + actions)           |
-| `CreateForm1099Wizard.tsx`   | Multi-step 1099-NEC/MISC create flow       |
-| `Form1099ActionsCell.tsx`    | Table row actions (view/transmit/delete)   |
-| `Form1099NecViewModal.tsx`   | 1099-NEC record detail viewer              |
-| `Form1099StatusModal.tsx`    | Status summary modal                       |
-| `Form1099StatusLogModal.tsx` | Audit trail / status log viewer            |
-| `Form1099DraftPdfModal.tsx`  | Draft PDF preview modal                    |
-| `Form1099PdfUrlsModal.tsx`   | Post-transmit PDF selector (Copy B/C/etc.) |
-| `Form1099TransmitModal.tsx`  | E-file confirmation & transmit             |
-| `Form1099ErrorsModal.tsx`    | Form validation error list                 |
-| `Form1099SuccessModal.tsx`   | Create/success confirmation                |
-| `Input.tsx`                  | Shared styled input component              |
-
-All components are built with **Tailwind CSS 4**, **lucide-react** icons, **motion** animations, and **date-fns** for formatting.
+| Export | Description |
+| --- | --- |
+| `tokenize(details)` | `details` is `[{ SequenceId, TINType, TIN }]`, up to `MAX_TINS_PER_REQUEST` (100). Returns `SuccessRecords[{ SequenceId, TINToken }]`, `ErrorRecords`, `Errors` |
+| `TIN_TYPES` | `SSN`, `EIN`, `QI-EIN`, `WP-EIN`, `WT-EIN`, `NQI-EIN`, `ITIN`, `IRSN` |
 
 ---
 
-## API Client (`src/api/client.ts`)
+## TIN details on businesses and recipients
 
-Uses a shared Axios instance with:
+The business form and the recipient wizard send `TINDetails` with three fields:
 
-- Base URL from `VITE_API_BASE_URL`
-- Automatic JSON content types
-- Centralized error handling (extend interceptors as needed)
-
-```ts
-import api from "./api/client";
-
-// Direct usage example:
-const { data } = await api.get("/business/list", { params: { page: 1 } });
+```json
+"TINDetails": { "Format": "PLAIN_TIN", "TINType": "EIN", "TIN": "12-0239751" }
 ```
 
----
-
-## Routing (React Router 7)
-
-The app uses React Router 7 with routes defined in `App.tsx`:
-
-- `/login` — Login page (public)
-- `/` — Dashboard shell, redirects to `/login` if not authenticated
-  - index (`/`) — Overview page
-  - `/address-book` — Recipient directory
-  - `/oauth` — OAuth page
-  - `/form-1099-series` — 1099-NEC / 1099-MISC forms dashboard
-- `*` — Falls back to `/` (authenticated) or `/login` (not authenticated)
+- `Format` is `PLAIN_TIN` or `TOKENIZED_TIN`; the API rejects any other value.
+- With `TOKENIZED_TIN`, the form's **TIN Token** field is sent as `TIN`. Get tokens from the TIN Tokenization page.
 
 ---
 
-## Tech Stack Summary
+## Components
 
-| Library                | Purpose                            |
-| ---------------------- | ---------------------------------- |
-| React 19               | UI framework                       |
-| TypeScript 5.8         | Static type checking (strict mode) |
-| Vite 6                 | Dev server + build tooling         |
-| React Router 7         | Client-side routing                |
-| Axios                  | HTTP client                        |
-| Tailwind CSS 4         | Utility-first styling              |
-| lucide-react           | Icon library                       |
-| motion (Framer Motion) | Smooth animations                  |
-| date-fns               | Date formatting & helpers          |
+All in `src/components/`, built with Tailwind CSS 4, lucide-react, motion and date-fns.
+
+| Component | Purpose |
+| --- | --- |
+| `LoginPage.tsx` | Login |
+| `OAuthPage.tsx` | Fetch an access token for a scope and categories |
+| `Dashboard.tsx` | App shell and navigation |
+| `OverviewPage.tsx` | Landing page |
+| `PayerOffcanvas.tsx` | Business create/edit panel |
+| `AddressBookPage.tsx` | Recipient directory |
+| `AddRecipientWizard.tsx` | Multi-step recipient create/edit |
+| `RecipientDetailPanel.tsx` | Recipient details |
+| `AssignRecipientModal.tsx` | Assign recipients to a business |
+| `Form1099SeriesPage.tsx` | Forms dashboard |
+| `CreateForm1099Wizard.tsx` | Multi-step 1099-NEC/MISC create |
+| `Form1099ActionsCell.tsx` | Row actions (view, transmit, delete, ...) |
+| `Form1099NecViewModal.tsx` | Return details |
+| `Form1099StatusModal.tsx` / `Form1099StatusLogModal.tsx` | Status and status history |
+| `Form1099DraftPdfModal.tsx` / `Form1099PdfUrlsModal.tsx` | Draft and final PDFs |
+| `Form1099AttachmentModal.tsx` | Summary PDF upload, view and delete |
+| `Form1099TransmitModal.tsx` | Transmit confirmation |
+| `Form1099ErrorsModal.tsx` / `Form1099SuccessModal.tsx` | Validation errors and success |
+| `TinTokenizationPage.tsx` | Tokenize up to 100 TINs and copy the tokens |
+| `Input.tsx` | Shared input |
 
 ---
 
-## Next Steps
+## Routes
 
-1. Start the backend server first ([../server/README.md](../server/README.md))
-2. Run `npm run dev` in this folder
-3. Open http://localhost:3000 and explore the dashboard
-4. Customize components in `src/components/` or use service modules independently in your own UI
+Defined in `App.tsx` (React Router 7):
+
+| Path | Page |
+| --- | --- |
+| `/login` | Login (public) |
+| `/` | Overview (redirects to `/login` when signed out) |
+| `/address-book` | Recipients |
+| `/oauth` | OAuth token |
+| `/form-1099-series` | 1099-NEC / 1099-MISC dashboard |
+| `/tin-tokenization` | TIN tokenization |
+| `*` | Falls back to `/` or `/login` |
 
 ---
 
-📚 **Related Documentation**
+## Tech stack
 
-- [Root SDK README](../README.md) — Full SDK overview & module list
-- [Server README](../server/README.md) — Backend setup & API route map
-- [Official TaxBandits 2.0.0 Docs](https://developer.taxbandits.com/docs/2.0.0/Business/Overview)
+React 19 · TypeScript 5.8 (strict) · Vite 6 · React Router 7 · Axios · Tailwind CSS 4 · lucide-react · motion · date-fns
+
+---
+
+## Related documentation
+
+- [Root README](../README.md): overview and quick start for all backends
+- [Go backend README](../backend/go/README.md)
+- [TaxBandits API 2.0.0 docs](https://developer.taxbandits.com/docs/2.0.0/Business/Overview)

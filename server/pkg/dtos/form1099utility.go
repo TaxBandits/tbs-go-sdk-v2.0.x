@@ -1,6 +1,6 @@
 package dtos
 
-// ErrorV3 matches .NET Models.Base.Error {Id, Name, Message}
+// ErrorV3 is an API error with its Id, Name and Message.
 type ErrorV3 struct {
 	Id      string `json:"Id"`
 	Name    string `json:"Name"`
@@ -55,9 +55,24 @@ type ListStateReq struct {
 
 // ListDistributionReq filters a Form 1099 list request by online-access and postal distribution status.
 type ListDistributionReq struct {
-	OAStatus     []string `json:"OAStatus,omitempty"`
-	PostalStatus []string `json:"PostalStatus,omitempty"`
+	OAStatus     []string       `json:"OAStatus,omitempty"`
+	PostalStatus []PostalStatus `json:"PostalStatus,omitempty"`
 }
+
+type PostalStatus string
+
+const (
+	PostalStatusCreated           PostalStatus = "CREATED"
+	PostalStatusOrderReceived     PostalStatus = "ORDER_RECEIVED"
+	PostalStatusPostalInitiated   PostalStatus = "POSTAL_INITIATED"
+	PostalStatusHandedOverToUSPS  PostalStatus = "HANDED_OVER_TO_USPS"
+	PostalStatusMailed            PostalStatus = "MAILED"
+	PostalStatusInTransit         PostalStatus = "IN_TRANSIT"
+	PostalStatusOutForDelivery    PostalStatus = "OUT_FOR_DELIVERY"
+	PostalStatusAssumedDelivered  PostalStatus = "ASSUMED_DELIVERED"
+	PostalStatusReRouted          PostalStatus = "RE_ROUTED"
+	PostalStatusInternationalExit PostalStatus = "INTERNATIONAL_EXIT"
+)
 
 // ListEmployeeReq filters a Form 1099 list request by employee identifiers and TIN.
 type ListEmployeeReq struct {
@@ -98,9 +113,9 @@ type StatusLogQuery struct {
 	RecordId string
 }
 
-// DraftPdfFileQuery holds the URL of a draft PDF to download.
+// DraftPdfFileQuery holds the path of a draft PDF to download.
 type DraftPdfFileQuery struct {
-	DraftPdfUrl string
+	DraftPdfPath string
 }
 
 // TransmitRequest / TransmitResponse family
@@ -133,9 +148,9 @@ type TransmitRecord struct {
 // TransmitStatus holds a status code, name, message, and timestamp for a federal filing status transition.
 type TransmitStatus struct {
 	Code       *string `json:"Code"`
-	Status       *string `json:"Status"`
+	Status     *string `json:"Status"`
 	Message    *string `json:"Message"`
-	StatusTs         string  `json:"StatusTs"`
+	StatusTs   string  `json:"StatusTs"`
 	WebhookRef *string `json:"WebhookRef"`
 }
 
@@ -143,9 +158,9 @@ type TransmitStatus struct {
 type TransmitStateStatus struct {
 	StateCd    *string `json:"StateCd"`
 	Code       *string `json:"Code"`
-	Status       *string `json:"Status"`
+	Status     *string `json:"Status"`
 	Message    *string `json:"Message"`
-	StatusTs         string  `json:"StatusTs"`
+	StatusTs   string  `json:"StatusTs"`
 	WebhookRef *string `json:"WebhookRef"`
 }
 

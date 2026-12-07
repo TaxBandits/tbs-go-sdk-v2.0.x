@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	model "github.com/TaxBandits/tbs-go-sdk-v2.0.x/server/pkg/dtos"
@@ -79,5 +81,33 @@ func TestMapJSONReturnsEmptyMapForUnmarshalableInput(t *testing.T) {
 
 	if len(got) != 0 {
 		t.Errorf("MapJSON(unmarshalable) = %#v, want an empty map", got)
+	}
+}
+
+// TestMapJSONKeepsLargeIntegersExact — a float64 round-trip corrupts integers beyond 2^53, so
+// numbers must be re-sent exactly as given.
+func TestMapJSONKeepsLargeIntegersExact(t *testing.T) {
+	request := map[string]json.RawMessage{"Value": json.RawMessage(`123456789012345678`)}
+
+	out, err := json.Marshal(MapJSON(request))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(out), `"Value":123456789012345678`) {
+		t.Errorf("payload = %s, want the integer unchanged", out)
+	}
+}
+
+// TestMapJSONSendsStateReconAtTheTopLevel — the 1099 request mappers must keep StateReconData at
+// the top level, where the API reads it.
+func TestMapJSONSendsStateReconAtTheTopLevel(t *testing.T) {
+	account := "9999999"
+	recon := model.StateRecon{WV: &model.WVStateRecon{IT103: &model.WVFormIT103{AccountNumber: &account}}}
+
+	got := MapJSON(model.Form1099MiscCreateRequest{StateReconData: &recon})
+
+	wv, ok := got["StateReconData"].(map[string]any)["WV"].(map[string]any)
+	if !ok || wv["IT103"].(map[string]any)["AccountNumber"] != account {
+		t.Errorf("StateReconData = %#v, want the WV block at the top level", got["StateReconData"])
 	}
 }

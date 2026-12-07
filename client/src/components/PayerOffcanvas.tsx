@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { payerService } from "../services/payerService";
+import { extractApiErrors, apiErrorMessage } from "../api/errors";
 import {
   BUSINESS_TYPES,
   BUSINESS_MEMBER_TYPES,
@@ -131,7 +132,11 @@ export default function PayerOffcanvas({
         PayerRef: payer.PayerRef || "",
         IsDefaultBusiness: payer.IsDefaultBusiness || false,
         TINDetails: {
-          Format: payer.TINDetails?.Format || "PLAIN_TIN",
+          Format:
+            payer.TINDetails?.Format === "TOKENIZED_TIN" ||
+            payer.TINDetails?.Format === "TOKEN"
+              ? "TOKENIZED_TIN"
+              : "PLAIN_TIN",
           TINType: payer.TINDetails?.TINType || "EIN",
           TIN: payer.TINDetails?.TIN || "",
           TINToken: payer.TINDetails?.TINToken || "",
@@ -426,6 +431,23 @@ export default function PayerOffcanvas({
         formattedData.DBADetails = null;
       }
 
+      // TINDetails.Format accepts only PLAIN_TIN or TOKENIZED_TIN; send
+      // TINToken only for tokenized TINs and never send an empty EncryptedTIN.
+      if (formattedData.TINDetails) {
+        const tin = formattedData.TINDetails;
+        tin.Format =
+          tin.Format === "TOKENIZED_TIN" || tin.Format === "TOKEN"
+            ? "TOKENIZED_TIN"
+            : "PLAIN_TIN";
+        // For TOKENIZED_TIN the token itself is passed in TIN.
+        if (tin.Format === "TOKENIZED_TIN" && tin.TINToken) tin.TIN = tin.TINToken;
+        formattedData.TINDetails = {
+          Format: tin.Format,
+          TINType: tin.TINType,
+          TIN: tin.TIN,
+        };
+      }
+
       // Ensure BusinessId is present for updates or null for new
       formattedData.BusinessId =
         payer && payer.BusinessId ? payer.BusinessId : null;
@@ -481,23 +503,18 @@ export default function PayerOffcanvas({
       }, 1500);
     } catch (error: any) {
       console.error("Save error details:", error);
-      const errorData = error.response?.data || error;
+      const errors = extractApiErrors(error);
 
-      if (
-        errorData?.Response?.StatusCode === 400 &&
-        errorData.Response.ErrorBusinesses?.length > 0
-      ) {
-        const errors = errorData.Response.ErrorBusinesses[0].Errors;
+      if (errors.length > 0) {
         setValidationErrors(errors);
         setSaveError("Validation failed. Please correct the errors below.");
-
-        const firstErrorMessage =
-          errors.length > 0 ? errors[0].Message : "Validation failed";
-        setToast({ message: firstErrorMessage, type: "error" });
+        setToast({ message: errors[0].Message, type: "error" });
         setShowReview(false);
       } else {
-        const msg =
-          error.message || "Failed to save payer data. Please try again.";
+        const msg = apiErrorMessage(
+          error,
+          "Failed to save payer data. Please try again.",
+        );
         setSaveError(msg);
         setToast({ message: msg, type: "error" });
       }
@@ -937,8 +954,7 @@ export default function PayerOffcanvas({
                             className="w-full px-4 py-2.5 bg-white border border-orange-100 rounded-xl text-xs font-bold outline-none"
                           >
                             <option value="PLAIN_TIN">Plain TIN</option>
-                            <option value="ENCRYPTED">Encrypted</option>
-                            <option value="TOKEN">Tokenized</option>
+                            <option value="TOKENIZED_TIN">Tokenized TIN</option>
                           </select>
                         </div>
                         <div className="space-y-1.5">
@@ -957,7 +973,7 @@ export default function PayerOffcanvas({
                           />
                         </div>
                       </div>
-                      {formData.TINDetails.Format === "TOKEN" && (
+                      {formData.TINDetails.Format === "TOKENIZED_TIN" && (
                         <div className="space-y-1.5">
                           <Label>TIN Token</Label>
                           <Input

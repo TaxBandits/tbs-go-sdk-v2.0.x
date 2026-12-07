@@ -11,6 +11,7 @@ import {
   type Form1099MiscRecord,
   type GetForm1099MiscResponse,
 } from "../services/form1099MiscService";
+import { displayName } from "../utils/displayName";
 import type { Form1099UtilityListRecords } from "../services/form1099UtilityService";
 
 interface Form1099NecViewModalProps {
@@ -92,7 +93,7 @@ function RecordDetails({ record }: { record: Form1099NecRecord }) {
       {business && (
         <Section title="Payer (Business)">
           <div className="grid grid-cols-3 gap-4">
-            <Field label="Business Name" value={business.BusinessNm} />
+            <Field label="Business Name" value={displayName(business.BusinessNm, business.IndividualNm)} />
             <Field label="Payer Ref" value={business.PayerRef} />
             <Field label="TIN Type" value={business.TINDetails?.TINType} />
             <Field label="TIN Last 4" value={business.TINDetails?.Last4Digit} />
@@ -123,7 +124,7 @@ function RecordDetails({ record }: { record: Form1099NecRecord }) {
           {rd.Recipient && (
             <Section title="Recipient (Payee)">
               <div className="grid grid-cols-3 gap-4">
-                <Field label="Recipient Name" value={rd.Recipient.BusinessNm} />
+                <Field label="Recipient Name" value={displayName(rd.Recipient.BusinessNm, rd.Recipient.IndividualNm)} />
                 <Field label="Payee Ref" value={rd.Recipient.PayeeRef} />
                 <Field
                   label="TIN Type"
@@ -154,10 +155,6 @@ function RecordDetails({ record }: { record: Form1099NecRecord }) {
                 <Field
                   label="Is State"
                   value={fmtBool(rd.ReturnManifest.IsState)}
-                />
-                <Field
-                  label="Is Postal"
-                  value={fmtBool(rd.ReturnManifest.IsPostal)}
                 />
                 <Field
                   label="Is Distribution"
@@ -271,7 +268,7 @@ function MiscRecordDetails({ record }: { record: Form1099MiscRecord }) {
       {business && (
         <Section title="Payer (Business)">
           <div className="grid grid-cols-3 gap-4">
-            <Field label="Business Name" value={business.BusinessNm} />
+            <Field label="Business Name" value={displayName(business.BusinessNm, business.IndividualNm)} />
             <Field label="Payer Ref" value={business.PayerRef} />
             <Field label="TIN Type" value={business.TINDetails?.TINType} />
             <Field label="TIN Last 4" value={business.TINDetails?.Last4Digit} />
@@ -302,7 +299,7 @@ function MiscRecordDetails({ record }: { record: Form1099MiscRecord }) {
           {rd.Recipient && (
             <Section title="Recipient (Payee)">
               <div className="grid grid-cols-3 gap-4">
-                <Field label="Recipient Name" value={rd.Recipient.BusinessNm} />
+                <Field label="Recipient Name" value={displayName(rd.Recipient.BusinessNm, rd.Recipient.IndividualNm)} />
                 <Field label="Payee Ref" value={rd.Recipient.PayeeRef} />
                 <Field
                   label="TIN Type"
@@ -333,10 +330,6 @@ function MiscRecordDetails({ record }: { record: Form1099MiscRecord }) {
                 <Field
                   label="Is State"
                   value={fmtBool(rd.ReturnManifest.IsState)}
-                />
-                <Field
-                  label="Is Postal"
-                  value={fmtBool(rd.ReturnManifest.IsPostal)}
                 />
                 <Field
                   label="Is Distribution"

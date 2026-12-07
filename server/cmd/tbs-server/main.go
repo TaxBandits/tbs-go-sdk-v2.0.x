@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -27,6 +28,8 @@ func main() {
 	form1099UtilityService := service.NewForm1099UtilityService(authService, httpClient, cfg.PublicAPI)
 	form1099NecService := service.NewForm1099NecService(authService, httpClient, cfg.PublicAPI)
 	form1099MiscService := service.NewForm1099MiscService(authService, httpClient, cfg.PublicAPI)
+	attachmentService := service.NewAttachmentService(authService, httpClient, cfg.PublicAPI)
+	utilityService := service.NewUtilityService(authService, httpClient, cfg.PublicAPI, cfg.TIN)
 	pdfRetriever := pdfretriever.New(cfg.S3)
 
 	authHandler := handler.NewAuthHandler(authService)
@@ -35,17 +38,22 @@ func main() {
 	form1099UtilityHandler := handler.NewForm1099UtilityHandler(form1099UtilityService, pdfRetriever)
 	form1099NecHandler := handler.NewForm1099NecHandler(form1099NecService)
 	form1099MiscHandler := handler.NewForm1099MiscHandler(form1099MiscService)
-	engine := router.New(authHandler, businessHandler, recipientHandler, form1099UtilityHandler, form1099NecHandler, form1099MiscHandler)
+	attachmentHandler := handler.NewAttachmentHandler(attachmentService)
+	utilityHandler := handler.NewUtilityHandler(utilityService)
+	engine := router.New(router.Options{
+		CORSAllowedOrigins:   cfg.Server.CORSAllowedOrigins,
+		TokenEndpointEnabled: cfg.Server.TokenEndpointEnabled,
+	}, authHandler, businessHandler, recipientHandler, form1099UtilityHandler, form1099NecHandler, form1099MiscHandler, attachmentHandler, utilityHandler)
 
 	server := &http.Server{
-		Addr:              ":" + cfg.Server.Port,
+		Addr:              net.JoinHostPort(cfg.Server.Host, cfg.Server.Port),
 		Handler:           engine,
 		ReadHeaderTimeout: time.Duration(cfg.Server.ReadTimeoutSec) * time.Second,
 		WriteTimeout:      time.Duration(cfg.Server.WriteTimeoutSec) * time.Second,
 	}
 
 	go func() {
-		log.Printf("server running on port %s", cfg.Server.Port)
+		log.Printf("server listening on %s", server.Addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("server failed: %v", err)
 		}

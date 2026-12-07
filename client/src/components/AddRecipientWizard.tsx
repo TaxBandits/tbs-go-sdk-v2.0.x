@@ -50,7 +50,7 @@ export interface RecipientWizardData {
   NameCtrl: string;
   TINType: TINType;
   TIN: string;
-  TINFormat: "PLAIN_TIN" | "ENCRYPTED_TIN" | "TOKENIZED_TIN";
+  TINFormat: "PLAIN_TIN" | "TOKENIZED_TIN";
   TINToken: string;
   TINLast4?: string;
   Address: {
@@ -658,14 +658,12 @@ export default function AddRecipientWizard({
                         ...data,
                         TINFormat: e.target.value as
                           | "PLAIN_TIN"
-                          | "ENCRYPTED_TIN"
                           | "TOKENIZED_TIN",
                       })
                     }
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-bold outline-none focus:border-tax-orange focus:ring-2 focus:ring-orange-50 transition-all"
                   >
                     <option value="PLAIN_TIN">PLAIN_TIN</option>
-                    <option value="ENCRYPTED_TIN">ENCRYPTED_TIN</option>
                     <option value="TOKENIZED_TIN">TOKENIZED_TIN</option>
                   </select>
                 </div>

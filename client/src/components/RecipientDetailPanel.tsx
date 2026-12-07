@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import type { TINType } from "../types";
+import type { IndividualName, TINType } from "../types";
+import { displayName } from "../utils/displayName";
 import {
   Building2,
   ChevronRight,
@@ -30,6 +31,7 @@ export interface RecipientDetail {
   AssignedBusinesses?: Array<{
     BusinessId: string;
     BusinessNm: string;
+    IndividualNm?: IndividualName | null;
     PayerRef?: string;
     PayeeRef?: string;
     SequenceId?: string;
@@ -299,7 +301,7 @@ export default function RecipientDetailPage({
                       className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200"
                     >
                       <p className="text-sm font-black text-slate-800">
-                        {b.BusinessNm}
+                        {displayName(b.BusinessNm, b.IndividualNm, b.PayerRef, b.BusinessId)}
                       </p>
                       <p className="text-[10px] text-slate-400 font-mono mt-0.5 mb-3">
                         BusinessId: {b.BusinessId}

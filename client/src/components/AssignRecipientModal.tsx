@@ -3,6 +3,7 @@ import { Building2, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { payerService } from "../services/payerService";
 import { BusinessListEntry } from "../types";
+import { displayName } from "../utils/displayName";
 
 interface AssignRecipientModalProps {
   isOpen: boolean;
@@ -132,7 +133,7 @@ export default function AssignRecipientModal({
                     </option>
                     {businesses.map((b) => (
                       <option key={b.BusinessId} value={b.BusinessId}>
-                        {b.BusinessNm} (••••{b.TINDetails?.Last4Digit}) - Ref:{" "}
+                        {displayName(b.BusinessNm, b.IndividualNm)} (••••{b.TINDetails?.Last4Digit}) - Ref:{" "}
                         {b.PayerRef}
                       </option>
                     ))}
